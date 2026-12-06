@@ -1,30 +1,38 @@
 export type Point={x:number;y:number}
-export type SceneId='overview'|'alley'|'plaza'
-export type Cue={id:string;scene:SceneId;text:string;at:Point;start:number;end:number;kind:'doubt'|'cheer'}
+export type Cue={id:string;text:string;at:Point;start:number;end:number;kind:'doubt'|'cheer'}
 export const clamp=(x:number,a=0,b=1)=>Math.max(a,Math.min(b,x))
 export const lerp=(a:number,b:number,t:number)=>a+(b-a)*t
 export const smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
-export const route=(ps:Point[],t:number):Point=>{const d=ps.slice(1).map((p,i)=>Math.hypot(p.x-ps[i].x,p.y-ps[i].y));let v=clamp(t)*d.reduce((a,b)=>a+b,0);for(let i=0;i<d.length;i++){if(v<=d[i]||i===d.length-1){const f=d[i]?clamp(v/d[i]):0;return{x:lerp(ps[i].x,ps[i+1].x,f),y:lerp(ps[i].y,ps[i+1].y,f)}}v-=d[i]}return ps.at(-1)!}
-export const alleyRoute=[{x:475,y:890},{x:662,y:823},{x:824,y:739},{x:1000,y:656},{x:1090,y:575},{x:1112,y:484},{x:1176,y:400},{x:1235,y:327},{x:1259,y:270},{x:1303,y:221}]
-export const plazaRoute=[{x:800,y:878},{x:802,y:797},{x:805,y:720},{x:805,y:643}]
-export const people=[
-{x:490,y:622,size:108,color:0xffffff,kind:0,flip:1,at:.69},
-{x:604,y:568,size:91,color:0xf2c743,kind:1,flip:1,at:.73},
-{x:705,y:533,size:83,color:0x547ac1,kind:2,flip:1,at:.76},
-{x:911,y:535,size:84,color:0xffffff,kind:0,flip:-1,at:.745},
-{x:1015,y:570,size:92,color:0x547ac1,kind:1,flip:-1,at:.78},
-{x:1121,y:619,size:106,color:0xf2c743,kind:2,flip:-1,at:.81},
-{x:1190,y:715,size:130,color:0xffffff,kind:0,flip:-1,at:.84},
-{x:398,y:728,size:132,color:0x547ac1,kind:1,flip:1,at:.82},
-{x:569,y:786,size:142,color:0xffffff,kind:2,flip:1,at:.855},
-{x:1005,y:812,size:148,color:0xf2c743,kind:0,flip:-1,at:.87},
+export const heroPath:Point[]=[{x:-850,y:3},{x:-720,y:12},{x:-590,y:-8},{x:-470,y:8},{x:-330,y:-14},{x:-205,y:2},{x:-70,y:0},{x:35,y:20},{x:140,y:58},{x:235,y:103},{x:305,y:95}]
+export const crowd=[
+{x:92,y:-78,at:.68,color:'blue',seed:1},
+{x:175,y:-125,at:.72,color:'yellow',seed:2},
+{x:260,y:-156,at:.75,color:'white',seed:3},
+{x:354,y:-122,at:.78,color:'blue',seed:4},
+{x:426,y:-48,at:.8,color:'white',seed:5},
+{x:430,y:70,at:.82,color:'yellow',seed:6},
+{x:391,y:157,at:.84,color:'blue',seed:7},
+{x:300,y:198,at:.85,color:'white',seed:8},
+{x:198,y:181,at:.86,color:'yellow',seed:9},
+{x:107,y:133,at:.87,color:'white',seed:10},
+{x:38,y:74,at:.885,color:'blue',seed:11},
+{x:480,y:147,at:.89,color:'white',seed:12},
+{x:328,y:247,at:.9,color:'yellow',seed:13},
+{x:145,y:245,at:.91,color:'blue',seed:14},
 ]
+export const doubts=[{x:-690,y:-56},{x:-498,y:59},{x:-320,y:-52},{x:-165,y:53}]
 export const cues:Cue[]=[
-{id:'d1',scene:'alley',text:'どうせ無理。',at:{x:145,y:267},start:.075,end:.19,kind:'doubt'},
-{id:'d2',scene:'alley',text:'何の意味があるの？',at:{x:852,y:478},start:.16,end:.28,kind:'doubt'},
-{id:'d3',scene:'alley',text:'まだやってるの？',at:{x:1470,y:478},start:.26,end:.385,kind:'doubt'},
-{id:'d4',scene:'alley',text:'普通にすれば？',at:{x:1150,y:285},start:.35,end:.46,kind:'doubt'},
-...people.filter((_,i)=>i!==2&&i!==7).map((p,i):Cue=>({id:'c'+i,scene:'plaza',text:'ファイト！',at:{x:p.x,y:p.y-p.size},start:p.at-.015,end:Math.min(.955,p.at+.16),kind:'cheer'}))
+{id:'d1',text:'どうせ無理だよ。',at:doubts[0],start:.145,end:.254,kind:'doubt'},
+{id:'d2',text:'何の意味があるの？',at:doubts[1],start:.246,end:.352,kind:'doubt'},
+{id:'d3',text:'まだやってるの？',at:doubts[2],start:.34,end:.458,kind:'doubt'},
+{id:'d4',text:'普通にすれば？',at:doubts[3],start:.44,end:.56,kind:'doubt'},
+...crowd.filter((_,i)=>i%2===0).map((p,i):Cue=>({id:'c'+i,text:'ファイト！',at:p,start:p.at-.012,end:Math.min(.965,p.at+.16),kind:'cheer'}))
 ]
+export function route(points:Point[],t:number):Point {
+ const n=points.length-1,q=clamp(t)*n,i=Math.min(n-1,Math.floor(q)),f=q-i
+ const a=points[Math.max(0,i-1)],b=points[i],c=points[i+1],d=points[Math.min(n,i+2)]
+ const spline=(v0:number,v1:number,v2:number,v3:number)=>.5*((2*v1)+(-v0+v2)*f+(2*v0-5*v1+4*v2-v3)*f*f+(-v0+3*v1-3*v2+v3)*f*f*f)
+ return{x:spline(a.x,b.x,c.x,d.x),y:spline(a.y,b.y,c.y,d.y)}
+}
 export function localHour(){const r=new URLSearchParams(location.search).get('hour');if(r!==null&&r.trim()!==''&&Number.isFinite(+r))return ((+r%24)+24)%24;const d=new Date();return d.getHours()+d.getMinutes()/60}
-export function lightAt(h:number){const day=smooth(.03,.6,Math.max(0,Math.sin((h-6)*Math.PI/12))),dusk=Math.exp(-Math.pow((h-18)/1.8,2))*.25;return{night:1-day,r:lerp(184,255,day)+dusk*24,g:lerp(194,255,day),b:lerp(210,255,day)-dusk*15}}
+export function lightAt(h:number){const day=smooth(.01,.55,Math.max(0,Math.sin((h-6)*Math.PI/12))),dusk=Math.exp(-Math.pow((h-18)/1.8,2))*.25;return{day,night:1-day,dusk,dawn:Math.exp(-Math.pow((h-6)/1.5,2))}}

@@ -1,17 +1,17 @@
-.journey{height:530vh;height:530svh;position:relative}
+.journey{height:620vh;height:620svh;position:relative}
 .stage{height:100vh;height:100svh;position:sticky;top:0;overflow:hidden;isolation:isolate;background:white}
 .city-stage{position:absolute;inset:0;background:white;pointer-events:none}.city-stage canvas{display:block;width:100%;height:100%}
 .article{position:absolute;inset:0;z-index:20;pointer-events:none;color:#242424}.article-inner{width:min(730px,calc(100% - 44px));margin:0 auto;padding-top:clamp(97px,16vh,172px)}
 .eyebrow{font-size:14px;color:#777;margin-bottom:23px}.article h1{font-family:Article,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;font-weight:700;font-size:clamp(26px,3.65vw,41px);line-height:1.55;letter-spacing:.01em;margin:0}
 .title-line{display:block}.title-char{display:inline-block;transform-origin:center;will-change:transform,opacity}.article-meta{font-size:13px;color:#777;border-bottom:1px solid #e7e7e7;padding:22px 0 24px}
-.shutters{position:absolute;inset:0;display:flex;z-index:19;pointer-events:none}.shutter{flex:1;background:#fff;margin-right:-.65px;will-change:transform}
+.ink-morph{position:absolute;inset:0;display:block;width:100%;height:100%;background:#fff;z-index:19;pointer-events:none;will-change:opacity}
 .voice-layer{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
-.voice{position:absolute;left:0;top:0;white-space:nowrap;font-family:ArtSans,"Hiragino Kaku Gothic ProN",sans-serif;font-size:clamp(17px,2.05vw,31px);line-height:1.25;letter-spacing:.01em;opacity:0;visibility:hidden;will-change:transform,opacity;transform-origin:50% 100%;border:2px solid #202020;padding:.48em .68em .52em;background:#fff;box-shadow:2px 2px 0 #202020;border-radius:9px}
-.voice::after{content:'';position:absolute;bottom:-8px;left:22%;width:12px;height:12px;border-right:2px solid #202020;border-bottom:2px solid #202020;background:#fff;transform:skewX(-15deg) rotate(42deg)}
+.voice{position:absolute;left:0;top:0;white-space:nowrap;font-family:ArtSans,"Hiragino Kaku Gothic ProN",sans-serif;font-size:clamp(17px,2.05vw,31px);line-height:1.25;letter-spacing:.01em;opacity:0;visibility:hidden;will-change:transform,opacity;transform-origin:50% 100%;border:1.5px solid #202020;padding:.48em .68em .52em;background:#fff;box-shadow:1px 1px 0 #202020;border-radius:5px}
+.voice::after{content:'';position:absolute;bottom:-8px;left:22%;width:12px;height:12px;border-right:1.5px solid #202020;border-bottom:1.5px solid #202020;background:#fff;transform:skewX(-15deg) rotate(42deg)}
 .voice-doubt{background:#f3f3f3;font-size:clamp(16px,1.95vw,28px);font-weight:400}.voice-doubt::after{background:#f3f3f3}
 .voice-cheer{font-family:ArtBold,Article,sans-serif;font-size:clamp(18px,2.1vw,32px);font-weight:800}.voice-cheer:nth-child(3n){background:#fff5c9}.voice-cheer:nth-child(3n)::after{background:#fff5c9}
 .finale{position:absolute;inset:0;display:grid;place-items:center;z-index:9;opacity:0;pointer-events:none}
-.final-word{font-family:ArtBold,Article,"Hiragino Kaku Gothic ProN",sans-serif;font-size:clamp(65px,15.2vw,238px);font-weight:900;letter-spacing:-.105em;line-height:1.1;white-space:nowrap;display:flex;align-items:baseline;color:#171717;-webkit-text-stroke:clamp(4px,.65vw,12px) #fff;paint-order:stroke fill;filter:drop-shadow(3px 4px 0 rgba(0,0,0,.18))}
+.final-word{font-family:ArtBold,Article,"Hiragino Kaku Gothic ProN",sans-serif;font-size:clamp(65px,15.2vw,238px);font-weight:900;letter-spacing:-.105em;line-height:1.1;white-space:nowrap;display:flex;align-items:baseline;color:#171717;-webkit-text-stroke:clamp(4px,.65vw,12px) #fff;paint-order:stroke fill;filter:drop-shadow(2px 3px 0 rgba(0,0,0,.14))}
 .final-char{display:block;will-change:transform,opacity}.final-char:last-child{margin-left:.025em}
 .clock-stamp{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));z-index:7;opacity:0;color:#252525;background:#fff;border:1px solid #333;padding:6px 9px;font:500 11px/1.3 ui-monospace,monospace;letter-spacing:.04em;display:flex;gap:6px;align-items:center}
 .clock-stamp svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:round}.clock-stamp .moon,.clock-stamp[data-phase=night] .sun{display:none}.clock-stamp[data-phase=night] .moon{display:block}

@@ -1,99 +1,423 @@
-import {Application,Assets,Container,Graphics,Sprite,Texture} from 'pixi.js'
-import {alleyRoute,plazaRoute,people,cues,clamp,lerp,smooth,route,localHour,lightAt} from './story'
-import type {Point,SceneId,Cue} from './story'
-const W=1600,H=900,INK=0x171717,BLUE=0x4877c2,GOLD=0xf2c743,WHITE=0xfafafa
-const outline={color:INK,width:3.2,cap:'round' as const,join:'round' as const}
-const line=(g:Graphics,width=3.2,color=INK)=>g.stroke({color,width,cap:'round',join:'round'})
-const rgb=(r:number,g:number,b:number)=>((clamp(r,0,255)|0)<<16)|((clamp(g,0,255)|0)<<8)|(clamp(b,0,255)|0)
-class Actor{
- root=new Container();body=new Container();head=new Container();legs:Graphics[]=[];arms:Graphics[]=[];eyes=new Graphics();blink=new Graphics();smile=new Graphics();neutral=new Graphics()
- constructor(color=BLUE,hair=0,bag=false){
-  this.root.addChild(new Graphics().ellipse(0,0,20,5).fill({color:INK,alpha:.11}),this.body)
-  for(const side of [-1,1]){const leg=new Graphics().moveTo(0,0).lineTo(side*2,21).lineTo(side*4,40);line(leg,8);leg.moveTo(side*4,40).lineTo(side*4+9,41);line(leg,9);leg.position.set(side*9,-43);this.legs.push(leg);this.body.addChild(leg)}
-  this.body.addChild(new Graphics().moveTo(-17,-83).quadraticCurveTo(-4,-91,12,-84).quadraticCurveTo(21,-77,22,-66).lineTo(19,-43).quadraticCurveTo(0,-38,-18,-43).lineTo(-20,-65).quadraticCurveTo(-21,-77,-17,-83).closePath().fill(color).stroke(outline))
-  for(const side of [-1,1]){const g=new Graphics().moveTo(0,0).quadraticCurveTo(side*5,12,side*5,25);line(g,12);g.moveTo(0,0).quadraticCurveTo(side*5,12,side*5,25);line(g,7,color);g.circle(side*5,27,4.4).fill(WHITE).stroke({color:INK,width:2.3});g.position.set(side*17,-76);this.arms.push(g);this.body.addChild(g)}
-  if(bag){const g=new Graphics().moveTo(-13,-82).lineTo(12,-47);line(g,3);g.roundRect(7,-60,24,22,3).fill(GOLD).stroke(outline);g.moveTo(9,-54).lineTo(29,-54);line(g,1.5);this.body.addChild(g)}
-  const hairShape=new Graphics().circle(-5,-107,22).fill(INK)
-  if(hair===0)hairShape.circle(-22,-105,11).circle(-21,-91,9).fill(INK)
-  else if(hair===1)hairShape.circle(-17,-121,13).fill(INK)
-  else hairShape.circle(-19,-119,9).circle(-2,-127,9).fill(INK)
-  const face=new Graphics().moveTo(-12,-125).quadraticCurveTo(10,-130,17,-113).lineTo(18,-108).quadraticCurveTo(25,-106,20,-101).lineTo(16,-100).quadraticCurveTo(13,-85,-3,-86).quadraticCurveTo(-13,-87,-17,-96).quadraticCurveTo(-25,-95,-25,-103).quadraticCurveTo(-24,-111,-17,-108).lineTo(-13,-118).closePath().fill(WHITE).stroke(outline)
-  const fringe=new Graphics().moveTo(-19,-110).quadraticCurveTo(-25,-126,-6,-133).quadraticCurveTo(10,-135,17,-121).quadraticCurveTo(6,-118,0,-123).quadraticCurveTo(-7,-113,-17,-115).closePath().fill(INK)
-  this.eyes.ellipse(10,-110,2,3.1).fill(INK);this.blink.moveTo(7,-109).lineTo(13,-109);line(this.blink,1.8)
-  this.smile.moveTo(7,-98).quadraticCurveTo(12,-94,16,-99);line(this.smile,1.8);this.neutral.moveTo(9,-98).lineTo(15,-98);line(this.neutral,1.8)
-  this.head.addChild(hairShape,face,fringe,this.eyes,this.blink,this.smile,this.neutral);this.body.addChild(this.head)
- }
- update(x:number,y:number,size:number,flip:number,t:number,walk:number,cheer:number,mood:number,seed=0){
-  const phase=t*5.9+seed*2.13,stride=Math.sin(phase)*walk;this.root.position.set(x,y);this.root.scale.set(size/134*flip,size/134);this.root.zIndex=y
-  this.body.y=-Math.abs(stride)*3.2+Math.sin(t*1.6+seed)*.85;this.legs[0].rotation=stride*.32;this.legs[1].rotation=-stride*.32
-  this.arms[0].rotation=-stride*.3;this.arms[1].rotation=stride*.3-cheer*(2.5+Math.sin(t*5+seed)*.23)
-  this.head.rotation=(1-mood)*.045+Math.sin(t*1.2+seed)*.018;this.smile.alpha=mood;this.neutral.alpha=1-mood
-  const blink=(t+seed*.73)%4.3<.105;this.eyes.visible=!blink;this.blink.visible=blink
- }
-}
-class Bike{
- root=new Container();rider=new Actor(BLUE,1);wheels:Graphics[]=[]
- constructor(){for(const x of [-25,29]){const w=new Graphics().circle(0,0,17).stroke({color:INK,width:3});for(let i=0;i<8;i++){const a=i*Math.PI/4;w.moveTo(0,0).lineTo(Math.cos(a)*15,Math.sin(a)*15)}line(w,1);w.position.set(x,-17);this.wheels.push(w);this.root.addChild(w)}const f=new Graphics().moveTo(-25,-17).lineTo(-5,-47).lineTo(7,-17).lineTo(-25,-17).lineTo(29,-17).lineTo(16,-50).lineTo(8,-54);line(f,3.3);this.root.addChild(f,this.rider.root)}
- update(x:number,y:number,scale:number,t:number){this.root.position.set(x,y);this.root.scale.set(scale);this.root.zIndex=y;this.rider.update(0,-26,68,1,t,1,0,1,31);this.wheels.forEach(w=>w.rotation=t*4)}
-}
-type Scene={root:Container;world:Container;bg:Sprite;lights:Sprite[];fx:Graphics;actors:Container;x:number;y:number;scale:number}
+import {clamp,lerp,smooth,heroPath,route,crowd,doubts,cues,localHour,lightAt} from './story'
+import type {Point,Cue} from './story'
+
+/* Every visible line is drawn here, in one persistent, animated world.
+   No background images, camera cuts, or scenery swaps. */
+type V=[number,number]
+type Face='front'|'side'
+type Palette={paper:string;ground:string;stone:string;wall:string;side:string;roof:string;ink:string;muted:string;blue:string;yellow:string;window:string;shadow:string;water:string}
+type Building={x:number;y:number;w:number;d:number;h:number;style:number;seed:number;accent:number;shop:boolean}
+type Entity={depth:number;draw:()=>void}
 export type Frame={intro:number;progress:number;hour:number;final:number;voices:{cue:Cue;x:number;y:number;alpha:number}[]}
-const windows:Record<SceneId,Point[]>={
- overview:[{x:864,y:75},{x:409,y:438},{x:701,y:632},{x:1400,y:854}],
- alley:[{x:130,y:145},{x:289,y:492},{x:467,y:161},{x:630,y:211},{x:779,y:135},{x:899,y:158},{x:1098,y:303},{x:1275,y:425},{x:1482,y:379},{x:1510,y:426}],
- plaza:[{x:112,y:160},{x:360,y:223},{x:546,y:286},{x:930,y:156},{x:999,y:156},{x:1064,y:156},{x:1311,y:177},{x:1376,y:325},{x:1515,y:468}]
+const TAU=Math.PI*2, ISO=.866, SLOPE=.46
+const iso=(x:number,y:number,z=0):V=>[(x-y)*ISO,(x+y)*SLOPE-z]
+const hash=(n:number)=>{const q=Math.sin(n*127.1+311.7)*43758.5453;return q-Math.floor(q)}
+const mix=(a:number[],b:number[],k:number)=>'rgb('+a.map((v,i)=>Math.round(lerp(v,b[i],k))).join(',')+')'
+const palette=(h:number):Palette=>{const {night,dusk,dawn}=lightAt(h);return{
+ paper:mix([250,249,245],[207,216,229],night*.86),ground:mix([239,238,232],[180,194,210],night*.8),stone:mix([247,246,241],[207,217,227],night*.8),
+ wall:mix([253,252,247],[210,219,230],night*.7),side:mix([225,225,219],[166,180,200],night*.8),roof:mix([231,230,222],[164,178,196],night),
+ ink:mix([30,31,32],[37,48,64],night),muted:mix([136,136,130],[104,120,139],night),
+ blue:mix([62,112,184],[55,91,148],night*.7),yellow:mix([243,201,67],[250,216,112],night*.65),window:mix([243,241,225],[255,222,119],night),
+ shadow:'rgba(35,43,57,'+(.085+night*.08+dusk*.035+dawn*.02)+')',water:mix([186,211,226],[117,153,181],night*.76)
+}}
+function polygon(c:CanvasRenderingContext2D,p:V[],fill:string,stroke:string,width=1.65){c.beginPath();c.moveTo(...p[0]);for(let i=1;i<p.length;i++)c.lineTo(...p[i]);c.closePath();if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
+function path(c:CanvasRenderingContext2D,p:V[],stroke:string,width=1.4){c.beginPath();c.moveTo(...p[0]);for(let i=1;i<p.length;i++)c.lineTo(...p[i]);c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}
+function oval(c:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,fill:string,stroke='',width=1.5){c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
+const rect=(c:CanvasRenderingContext2D,x:number,y:number,w:number,d:number,p:Palette,fill=p.stone,z=0,outline='')=>polygon(c,[iso(x,y,z),iso(x+w,y,z),iso(x+w,y+d,z),iso(x,y+d,z)],fill,outline)
+const buildings:Building[]=[]
+function block(x:number,y:number,w:number,d:number,h:number,style:number,seed:number,shop=false,accent=0){buildings.push({x,y,w,d,h,style,seed,shop,accent})}
+// Individually composed street fronts at eye level; shorter houses on the near edge.
+block(-950,-235,137,164,152,1,1,true,1);block(-795,-255,125,176,197,2,2,true,2)
+block(-654,-240,132,161,174,0,3,true,1);block(-505,-245,124,165,203,1,4,true,0)
+block(-365,-232,121,153,165,3,5,true,2);block(-228,-244,129,166,191,2,6,true,1)
+block(-932,125,140,112,98,1,8,true,0);block(-759,141,121,103,91,0,9,true,2)
+block(-603,127,119,112,108,3,10,true,1);block(-438,139,119,105,91,1,11,true,0)
+block(-289,126,125,110,106,2,12,true,1);block(-136,151,87,94,77,0,13,true,2)
+// Town square, framed with a bookstore, the curved café, a small clock hall and terraces.
+block(-70,-425,176,171,174,0,20,true,0);block(126,-437,148,181,214,1,21,false,2)
+block(297,-430,185,177,212,3,22,true,1);block(535,-248,134,175,146,0,23,true,1)
+block(565,-35,129,152,140,2,24,true,0);block(560,309,139,136,102,1,25,true,2)
+block(350,382,155,121,85,0,26,true,1);block(110,375,174,125,72,3,27,true,0)
+block(-128,363,145,119,89,1,28,true,0)
+// Outer neighborhoods, all belong to the same geometry.
+const treeAtPlaceholder:{x:number;y:number;r:number;s:number}[]=[]
+let n=100
+for(const y of [-665,-498,502,673])for(let x=-965;x<910;x+=168){
+ if(y===-498&&x>-170&&x<500)continue
+ if(y===502&&x>450&&x<700)continue
+ const k=n++;if(hash(k+3)>.12)block(x+hash(k)*19,y+hash(k+11)*22,107+hash(k+4)*38,100+hash(k+5)*37,85+hash(k+9)*191,Math.floor(hash(k+2)*4),k,hash(k+3)>.68,hash(k+7)>.83?1:0);else treeAtPlaceholder.push({x:x+55,y:y+62,r:1.3,s:k})
 }
-function glowTexture(){const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d')!;const g=ctx.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,224,134,.85)');g.addColorStop(.4,'rgba(255,212,98,.32)');g.addColorStop(1,'rgba(255,216,112,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);return Texture.from(c)}
+for(const y of [-287,-110,72,250])block(817,y,135,134,151+hash(n)*85,n%4,n++,true,n%3)
+for(const y of [-357,-163,50,274])block(-1125,y,133,148,155+hash(n)*66,n%4,n++,false,0)
+
+const inFace=(b:Building,f:Face,u:number,z:number):V=>f==='front'?iso(b.x+u,b.y+b.d,z):iso(b.x+b.w,b.y+u,z)
+function face(c:CanvasRenderingContext2D,b:Building,f:Face,u:number,z:number,w:number,h:number,fill:string,stroke:string,width=1.3){polygon(c,[inFace(b,f,u,z),inFace(b,f,u+w,z),inFace(b,f,u+w,z+h),inFace(b,f,u,z+h)],fill,stroke,width)}
+function arched(c:CanvasRenderingContext2D,b:Building,f:Face,u:number,z:number,w:number,h:number,fill:string,stroke:string,width=1.3){
+ const a=inFace(b,f,u,z),bb=inFace(b,f,u+w,z),r=inFace(b,f,u+w,z+h*.67),l=inFace(b,f,u,z+h*.67),peak=inFace(b,f,u+w*.5,z+h*1.14)
+ c.beginPath();c.moveTo(...a);c.lineTo(...bb);c.lineTo(...r);c.quadraticCurveTo(...peak,...l);c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle=stroke;c.lineWidth=width;c.stroke()
+}
+function balcony(c:CanvasRenderingContext2D,b:Building,u:number,z:number,w:number,p:Palette){
+ const x=b.x+u,y=b.y+b.d,edge=y+9
+ polygon(c,[iso(x,y,z),iso(x+w,y,z),iso(x+w,edge,z),iso(x,edge,z)],p.roof,p.ink,1.35)
+ path(c,[iso(x,edge,z),iso(x,edge,z+13),iso(x+w,edge,z+13),iso(x+w,edge,z)],p.ink,1.8)
+ for(let i=1;i<6;i++)path(c,[iso(x+w*i/6,edge,z),iso(x+w*i/6,edge,z+13)],p.ink,.95)
+ path(c,[iso(x,y,z+13),iso(x,edge,z+13)],p.ink,1.4)
+ path(c,[iso(x+w,y,z+13),iso(x+w,edge,z+13)],p.ink,1.4)
+}
+function windowArt(c:CanvasRenderingContext2D,b:Building,f:Face,u:number,z:number,w:number,h:number,p:Palette,t:number,id:number,lower=false){
+ const lit=hash(id)>.34, floral=hash(id+79)>.65
+ const arch=(b.style===2||b.seed%5===1)&&!lower
+ if(arch){arched(c,b,f,u-2,z-2,w+4,h+4,p.side,p.ink);arched(c,b,f,u,z,w,h,lit?p.window:p.paper,p.ink,1.35)}
+ else {face(c,b,f,u-2,z-2,w+4,h+4,p.side,p.ink,1);face(c,b,f,u,z,w,h,lit?p.window:p.paper,p.ink,1.45)}
+ if(!lower&&b.style===1&&hash(id+27)>.45){for(const side of [-1,1]){const xx=side<0?u-8:u+w+2;face(c,b,f,xx,z,6,h,p.roof,p.ink,1);for(let j=1;j<5;j++)path(c,[inFace(b,f,xx+1,z+h*j/5),inFace(b,f,xx+5,z+h*j/5)],p.muted,.7)}}
+ if(lower&&w>18){
+  if(b.seed%3===0){for(let i=1;i<4;i++){path(c,[inFace(b,f,u+2,z+h*i/4),inFace(b,f,u+w-2,z+h*i/4)],p.ink,1);for(let j=0;j<5;j++){const ww=w/9,uu=u+2+j*w/6;face(c,b,f,uu,z+h*i/4+1,ww,h*.14,j%4===1?p.blue:j%3===0?p.yellow:p.paper,p.ink,.55)}}}
+  else{const [lx,ly]=inFace(b,f,u+w*.75,z+h*.81);path(c,[[lx,ly-5],[lx,ly]],p.ink,.9);polygon(c,[[lx-4,ly+1],[lx+4,ly+1],[lx+6,ly+6],[lx-6,ly+6]],p.yellow,p.ink,.7)}
+  // miniature silhouettes inside shop windows; motion remains attached to the building.
+  const [cx,cy]=inFace(b,f,u+w*.55,z+h*.27)
+  c.save();c.translate(cx,cy);c.scale(.27,.27);miniPerson(c,p,id,t,.2,hash(id+3)>.5?'yellow':'white',f==='side'?-1:1);c.restore()
+ }else{
+  const a=inFace(b,f,u+3,z+h*.76),d=inFace(b,f,u+w-3,z+h*.35)
+  if(lit)path(c,[a,d],p.paper,1.4)
+  if(hash(id+5)>.72){const [x,y]=inFace(b,f,u+w*.68,z+h*.37);oval(c,x,y,2.8,4.1,p.ink);path(c,[[x-4,y+9],[x,y+4],[x+4,y+9]],p.ink,2)}
+ }
+ path(c,[inFace(b,f,u+w*.5,z),inFace(b,f,u+w*.5,z+h)],p.ink,1.2)
+ path(c,[inFace(b,f,u,z+h*.58),inFace(b,f,u+w,z+h*.58)],p.ink,1.05)
+ path(c,[inFace(b,f,u-4,z-4),inFace(b,f,u+w+4,z-4)],p.ink,2.9)
+ if(floral&&w>=15){const [x,y]=inFace(b,f,u+w*.5,z-5);polygon(c,[[x-w*.41,y-1],[x+w*.41,y+(f==='front'?w*.22:-w*.22)-1],[x+w*.38,y+(f==='front'?w*.22:-w*.22)+6],[x-w*.35,y+6]],p.paper,p.ink,1);for(let i=0;i<6;i++){const [xx,yy]=inFace(b,f,u+w*(i+.5)/6,z+1);oval(c,xx,yy-2,4,3.5,i===2?p.yellow:p.paper,p.ink,.9)}}
+}
+function roofArt(c:CanvasRenderingContext2D,b:Building,p:Palette){
+ const {x,y,w,d,h,style}=b
+ if(style===1||style===2){
+  const peak=style===1?28:37, a=iso(x-5,y-5,h),bb=iso(x+w+5,y-5,h),cc=iso(x+w+5,y+d+5,h),dd=iso(x-5,y+d+5,h)
+  const l=iso(x-5,y+d*.5,h+peak),r=iso(x+w+5,y+d*.5,h+peak)
+  polygon(c,[dd,cc,r,l],p.roof,p.ink,2.2);polygon(c,[bb,cc,r],p.side,p.ink,1.9)
+  for(let k=1;k<Math.ceil(w/11);k++){const xx=x+w*k/Math.ceil(w/11);path(c,[iso(xx,y+d+4,h),iso(xx,y+d*.5,h+peak)],p.muted,.8)}
+  if(style===2){const xx=x+w*.48;polygon(c,[iso(xx-17,y+d*.75,h+peak*.5),iso(xx+17,y+d*.75,h+peak*.5),iso(xx+17,y+d*.75,h+peak*.5+21),iso(xx,y+d*.75,h+peak*.5+34),iso(xx-17,y+d*.75,h+peak*.5+21)],p.wall,p.ink,1.6);path(c,[iso(xx-22,y+d*.75,h+peak*.5+20),iso(xx,y+d*.75,h+peak*.5+39),iso(xx+22,y+d*.75,h+peak*.5+20)],p.ink,2)}
+  path(c,[a,l],p.ink,1.4)
+ }else{
+  polygon(c,[iso(x-3,y-3,h+8),iso(x+w+3,y-3,h+8),iso(x+w+3,y+d+3,h+8),iso(x-3,y+d+3,h+8)],p.roof,p.ink,1.8)
+  // Repaint the vertical faces below: the roof is a thin parapet, not another building.
+  polygon(c,[iso(x-3,y+d+3,h),iso(x+w+3,y+d+3,h),iso(x+w+3,y+d+3,h+8),iso(x-3,y+d+3,h+8)],p.wall,p.ink)
+  polygon(c,[iso(x+w+3,y-3,h),iso(x+w+3,y+d+3,h),iso(x+w+3,y+d+3,h+8),iso(x+w+3,y-3,h+8)],p.side,p.ink)
+  rect(c,x+14,y+14,w-28,d-28,p,p.paper,h+9,p.ink)
+  if(style===3){const qx=x+w*.25,qy=y+d*.28;polygon(c,[iso(qx,qy,h+9),iso(qx+38,qy,h+9),iso(qx+38,qy,h+41),iso(qx,qy,h+41)],p.wall,p.ink);polygon(c,[iso(qx,qy,h+41),iso(qx+38,qy,h+41),iso(qx+38,qy+31,h+41),iso(qx,qy+31,h+41)],p.roof,p.ink)}
+ }
+ if(hash(b.seed+12)>.32){const xx=x+w*.77,yy=y+d*.3,zz=h+(style===1||style===2?22:9)
+  polygon(c,[iso(xx,yy,zz),iso(xx+13,yy,zz),iso(xx+13,yy,zz+25),iso(xx,yy,zz+25)],p.wall,p.ink,1.45)
+  polygon(c,[iso(xx+13,yy,zz),iso(xx+13,yy+13,zz),iso(xx+13,yy+13,zz+25),iso(xx+13,yy,zz+25)],p.side,p.ink,1.45)
+  polygon(c,[iso(xx-2,yy-2,zz+25),iso(xx+15,yy-2,zz+25),iso(xx+15,yy+15,zz+25),iso(xx-2,yy+15,zz+25)],p.roof,p.ink,1.3)
+ }
+}
+const roomIds=new Set([2,3,5,20,22,23,24,27,9,12])
+function cutaway(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number){
+ if(!roomIds.has(b.seed))return
+ const f='front',u=10,w=b.w-20,z=49,h=Math.min(65,b.h-57)
+ if(h<28)return
+ // Each cutaway is an actual façade opening, with its own tiny inhabited interior.
+ face(c,b,f,u-2,z-2,w+4,h+4,p.side,p.ink,2)
+ face(c,b,f,u,z,w,h,b.seed%3===0?p.window:p.stone,p.ink,1.65)
+ const a=inFace(b,f,u,z),bb=inFace(b,f,u+w,z),aa=inFace(b,f,u,z+h)
+ path(c,[a,aa],p.ink,3);path(c,[aa,inFace(b,f,u+w,z+h)],p.ink,3)
+ // Recess, interior floorboards and book-lined or tiled walls.
+ polygon(c,[a,bb,[bb[0]-9,bb[1]-7],[a[0]-9,a[1]-7]],p.roof,p.ink,1)
+ const book=b.seed%3===0
+ if(book){
+  for(let i=0;i<7;i++){const ui=u+4+w*.05+i*w*.047;face(c,b,f,ui,z+9,w*.035,h*.3,i%4===1?p.blue:i%3===0?p.yellow:p.paper,p.ink,.65);face(c,b,f,ui,z+h*.54,w*.035,h*.25,i%3===0?p.yellow:p.paper,p.ink,.65)}
+  for(const yy of [z+7,z+h*.49,z+h*.84])path(c,[inFace(b,f,u+3,yy),inFace(b,f,u+w*.45,yy)],p.ink,1.4)
+ }else{
+  const [,ly]=inFace(b,f,u,z+h)
+  const [lx]=inFace(b,f,u+w*.45,z+h)
+  path(c,[[lx,ly+3],[lx,ly+12]],p.ink,1.4);oval(c,lx,ly+16,8,4,p.yellow,p.ink,1.2)
+  face(c,b,f,u+6,z+h*.55,w*.18,h*.23,p.paper,p.ink,1);path(c,[inFace(b,f,u+9,z+h*.59),inFace(b,f,u+w*.17,z+h*.7)],p.blue,1)
+ }
+ const [tx,ty]=inFace(b,f,u+w*.63,z+15);oval(c,tx,ty,15,6,p.paper,p.ink,1.35);path(c,[[tx,ty],[tx,ty+12]],p.ink,2.2)
+ for(const side of [-1,1]){const [px,py]=inFace(b,f,u+w*(side===1?.79:.48),z+3);c.save();c.translate(px,py);let scale=Math.min(.55,h/75);c.scale(scale,scale);miniPerson(c,p,b.seed+side+15,t,0,side===1?'yellow':'blue',-side,Math.max(0,Math.sin(t*.85+b.seed+side))*.15);c.restore()}
+ oval(c,tx-6,ty-2,3.1,2.4,p.yellow,p.ink,.9);oval(c,tx+7,ty+1,3,2,p.paper,p.ink,.9)
+ path(c,[a,bb],p.ink,2.7)
+}
+function roofLife(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number){
+ const {x,y,w,d,h,style}=b
+ if(style===0||style===3){
+  if(b.seed%2===0){
+   for(const off of [0,1,2]){const [px,py]=iso(x+26+off*24,y+d-25,h+9);polygon(c,[[px-8,py-8],[px+8,py-8],[px+5,py],[px-5,py]],p.paper,p.ink,1.1);for(let j=0;j<4;j++){const a=j*1.1+off,xx=px+Math.sin(a)*8+Math.sin(t*.6+j),yy=py-13-Math.cos(a)*4;path(c,[[px,py-5],[xx,yy]],p.ink,.8);oval(c,xx,yy,3.3,3,p.paper,p.ink,.8)}}
+   const [px,py]=iso(x+w*.56,y+d*.4,h+9);c.save();c.translate(px,py);c.scale(.53,.53);miniPerson(c,p,b.seed,t,.08,'yellow',1);c.restore()
+  }else{
+   const [px,py]=iso(x+w*.52,y+d*.55,h+9);oval(c,px,py,19,10,p.paper,p.ink,1.4);path(c,[[px,py],[px,py-26]],p.ink,1.7);polygon(c,[[px-22,py-22],[px,py-38],[px+22,py-22],[px,py-15]],b.accent===1?p.blue:p.paper,p.ink,1.35)
+  }
+ }
+ if(b.seed===21){
+  const xx=x+w*.42,yy=y+d*.4,zz=h+25
+  polygon(c,[iso(xx-19,yy,zz),iso(xx+23,yy,zz),iso(xx+23,yy,zz+59),iso(xx-19,yy,zz+59)],p.wall,p.ink,1.9)
+  polygon(c,[iso(xx+23,yy,zz),iso(xx+23,yy+32,zz),iso(xx+23,yy+32,zz+59),iso(xx+23,yy,zz+59)],p.side,p.ink,1.7)
+  const [px,py]=iso(xx+2,yy,zz+37);oval(c,px,py,14,19,p.paper,p.ink,2);path(c,[[px,py-10],[px,py],[px+7,py+3]],p.ink,1.8)
+  polygon(c,[iso(xx-28,yy-6,zz+59),iso(xx+30,yy-6,zz+59),iso(xx+30,yy+38,zz+59),iso(xx-28,yy+38,zz+59)],p.roof,p.ink,1.5)
+  polygon(c,[iso(xx-28,yy+38,zz+59),iso(xx+30,yy+38,zz+59),iso(xx,yy+16,zz+94)],p.roof,p.ink,1.7)
+ }
+}
+function drawBuilding(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number,lod:number){
+ const {x,y,w,d,h}=b
+ // Ground shadow, wall and roof. The near wall can never hide the entire street.
+ polygon(c,[iso(x+9,y+13),iso(x+w+28,y+15),iso(x+w+36,y+d+30),iso(x+4,y+d+22)],p.shadow,'')
+ polygon(c,[iso(x,y+d),iso(x+w,y+d),iso(x+w,y+d,h),iso(x,y+d,h)],p.wall,p.ink,2.5)
+ polygon(c,[iso(x+w,y),iso(x+w,y+d),iso(x+w,y+d,h),iso(x+w,y,h)],p.side,p.ink,2.35)
+ // Roof geometry first, then architectural elevations so windows stay crisp.
+ roofArt(c,b,p)
+ for(const f of ['front','side'] as Face[]){
+  const len=f==='front'?w:d,levels=Math.max(2,Math.floor(h/(b.style===0?49:b.style===2?44:40))),count=Math.max(2,Math.floor(len/(b.style===0?47:b.style===2?38:32))),cell=len/count
+  for(let j=1;j<levels;j++){
+   const z=j*(h-12)/levels+9
+   path(c,[inFace(b,f,0,z-7),inFace(b,f,len,z-7)],p.muted,lod>.65?.85:.6)
+   for(let i=0;i<count;i++){const u=i*cell+cell*(b.style===0?.09:.20),ww=cell*(b.style===0?.8:.59),hh=Math.min(b.style===0?32:26,(h-12)/levels-10);windowArt(c,b,f,u,z,ww,hh,p,t,b.seed*101+j*17+i*3+(f==='side'?500:0));if(f==='front'&&j===1&&(b.style===0||b.style===3)&&i%2===0)balcony(c,b,u-3,z-6,ww+6,p)}
+  }
+  const isShop=b.shop&&f==='front',lowerCount=isShop?Math.max(2,count-1):count
+  for(let i=0;i<lowerCount;i++){const cw=len/lowerCount,u=i*cw+5,ww=cw-10
+   if(i===0&&!isShop){face(c,b,f,u,0,ww,32,b.accent===2?p.yellow:p.side,p.ink,1.7);face(c,b,f,u+4,8,ww-8,18,p.paper,p.ink);const a=inFace(b,f,u+ww-4,13);oval(c,a[0],a[1],1.5,1.5,p.ink)}
+   else windowArt(c,b,f,u,5,ww,29,p,t,b.seed*100+i*6+300,true)
+  }
+  if(lod>.7)for(let i=1;i<7;i++){const u=hash(b.seed*21+i)*len,z=6+hash(b.seed*51+i)*(h-16);path(c,[inFace(b,f,u,z),inFace(b,f,Math.min(len-1,u+11),z)],p.muted,.65)}
+ }
+ if(b.shop&&b.seed%5!==4){
+  const z=45,d2=d+21
+  polygon(c,[iso(x+3,y+d,z+10),iso(x+w-3,y+d,z+10),iso(x+w-3,y+d2,z),iso(x+3,y+d2,z)],b.accent===2?p.yellow:b.accent===1?p.blue:p.paper,p.ink,1.9)
+  for(let i=1;i<7;i++){const xx=x+3+(w-6)*i/7;path(c,[iso(xx,y+d,z+10),iso(xx,y+d2,z)],p.paper,2)}
+  for(let i=0;i<8;i++){const a=iso(x+3+(w-6)*i/8,y+d2,z),q=iso(x+3+(w-6)*(i+1)/8,y+d2,z);c.beginPath();c.moveTo(...a);c.quadraticCurveTo((a[0]+q[0])/2,(a[1]+q[1])/2+8,...q);c.strokeStyle=p.ink;c.lineWidth=1.8;c.stroke()}
+  // A few books, café signs, and plant pots under the striped canvas.
+  for(let i=0;i<3;i++){const [px,py]=iso(x+w*.2+i*18,y+d+16,3);polygon(c,[[px-5,py-9],[px+5,py-7],[px+4,py],[px-4,py-2]],p.yellow,p.ink,1);oval(c,px,py-12,5,4,p.paper,p.ink,1)}
+ }
+}
+function miniPerson(c:CanvasRenderingContext2D,p:Palette,seed:number,t:number,walk:number,color:string,dir=1,cheer=0,mood=1){
+ const cloth=color==='blue'?p.blue:color==='yellow'?p.yellow:p.paper,coat=seed%6===3,skirt=seed%7===2
+ const phase=t*7.5+seed*1.83,stride=Math.sin(phase)*walk,bob=Math.abs(Math.sin(phase))*walk*2
+ c.save();c.scale(dir,1);c.translate(0,-bob);c.lineCap='round';c.lineJoin='round'
+ // The outline follows articulated limbs instead of sliding the body as a single sticker.
+ const leg=(side:number)=>{const z=side*stride,hip=side*5,knee=hip+z*7,foot=hip+z*12;path(c,[[hip,-22],[knee,-11],[foot,-.5]],p.ink,5.3);path(c,[[foot-1,-.5],[foot+5,-.2]],p.ink,5)}
+ leg(-1);leg(1);if(skirt)polygon(c,[[-7,-27],[8,-27],[12,-12],[-12,-12]],p.roof,p.ink,1.6)
+ const arm=(side:number)=>{const swing=side*stride,shoulder=side*8,up=side===1?cheer:cheer*.31,ex=shoulder+side*(5+up*5),ey=-27+Math.abs(swing)*3-up*19,hx=ex+side*(3+up*4),hy=ey+5-up*13+swing*5;path(c,[[shoulder,-36],[ex,ey],[hx,hy]],p.ink,6.8);path(c,[[shoulder,-36],[ex,ey],[hx,hy]],cloth,3.7);oval(c,hx,hy,2.65,2.8,p.paper,p.ink,1.2)}
+ arm(-1)
+ c.beginPath();c.moveTo(-7,-39);c.quadraticCurveTo(-11,-37,-10,-27);c.lineTo(coat?-12:-8,coat?-13:-20);c.quadraticCurveTo(0,coat?-11:-17,coat?12:9,coat?-13:-20);c.lineTo(11,-33);c.quadraticCurveTo(10,-40,4,-40);c.closePath();c.fillStyle=cloth;c.fill();c.strokeStyle=p.ink;c.lineWidth=1.65;c.stroke()
+ if(seed%4===0){path(c,[[-8,-39],[5,-21]],p.ink,1.6);polygon(c,[[5,-32],[15,-31],[15,-20],[5,-21]],p.yellow,p.ink,1.5)}
+ arm(1)
+ // Varied haircuts, blinking eyes, an expressive small face.
+ oval(c,-1,-47,11,12,p.ink,p.ink,1)
+ if(seed%3===0)oval(c,-10,-48,6,6,p.ink)
+ if(seed%3===1)oval(c,-9,-55,6,6,p.ink)
+ if(seed%3===2){oval(c,-7,-57,5,5,p.ink);oval(c,1,-58,5,5,p.ink)}
+ c.beginPath();c.moveTo(-5,-55);c.quadraticCurveTo(8,-58,9,-48);c.quadraticCurveTo(14,-46,9,-43);c.quadraticCurveTo(7,-36,-2,-37);c.quadraticCurveTo(-8,-39,-8,-46);c.quadraticCurveTo(-13,-46,-11,-50);c.quadraticCurveTo(-8,-50,-7,-48);c.lineTo(-5,-55);c.fillStyle=p.paper;c.fill();c.strokeStyle=p.ink;c.lineWidth=1.5;c.stroke()
+ c.beginPath();c.moveTo(-10,-50);c.quadraticCurveTo(-15,-61,-2,-61);c.quadraticCurveTo(8,-62,9,-54);c.quadraticCurveTo(0,-56,-5,-51);c.closePath();c.fillStyle=p.ink;c.fill()
+ if((t+seed*.36)%4.1<.105)path(c,[[3,-49],[6,-49]],p.ink,1.1);else oval(c,5,-49,1.1,1.55,p.ink)
+ c.beginPath();c.moveTo(4,-43);c.quadraticCurveTo(7,-43+mood*3,9,-44);c.strokeStyle=p.ink;c.lineWidth=1.1;c.stroke()
+ if(seed%8===3){oval(c,4,-49,5,3.7,'',p.ink,1.15);path(c,[[-8,-49],[-1,-49]],p.ink,1)}
+ if(seed%9===5){polygon(c,[[-12,-53],[-11,-61],[5,-64],[9,-55]],p.blue,p.ink,1.35);path(c,[[-12,-53],[13,-55]],p.ink,2.4)}
+ if(coat){path(c,[[0,-36],[0,-17]],p.ink,1.25);oval(c,3,-27,1,1,p.ink);oval(c,3,-22,1,1,p.ink)}
+ c.restore()
+}
+function person(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,seed:number,t:number,walk:number,color:string,dir:number,cheer=0,mood=1,sz=1){
+ const [px,py]=iso(x,y);oval(c,px+2,py,12*sz,4.5*sz,p.shadow);c.save();c.translate(px,py);c.scale(sz,sz);miniPerson(c,p,seed,t,walk,color,dir,cheer,mood);c.restore()
+}
+function tree(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,t:number,seed:number,r=1){
+ const [px,py]=iso(x,y);oval(c,px,py+2,31*r,13*r,p.shadow)
+ c.save();c.translate(px,py);c.scale(r,r);c.lineJoin='round';c.lineCap='round'
+ path(c,[[0,0],[-1,-36],[-4,-67]],p.ink,7.5)
+ path(c,[[-1,-28],[-20,-49],[-29,-63]],p.ink,4.2);path(c,[[0,-42],[20,-59],[30,-74]],p.ink,4.2)
+ // Small independent clusters create an engraved, scalloped silhouette.
+ const sway=Math.sin(t*.6+seed)*2
+ const clusters=[[-23,-67,20],[-13,-86,22],[10,-88,24],[27,-73,21],[2,-64,25],[-32,-51,16],[28,-51,16]]
+ for(const [i,[cx,cy,rr]] of clusters.entries()){
+  c.beginPath();const n=13;for(let j=0;j<=n;j++){const a=j/n*TAU,rad=rr*(.82+.17*hash(seed+i*31+j)),xx=cx+Math.cos(a)*rad+sway*(1+cy/110),yy=cy+Math.sin(a)*rad; if(j===0)c.moveTo(xx,yy);else{const prev=(j-.5)/n*TAU;c.quadraticCurveTo(cx+Math.cos(prev)*rr*1.08+sway,cy+Math.sin(prev)*rr*1.08,xx,yy)}}c.closePath();c.fillStyle=p.paper;c.fill();c.strokeStyle=p.ink;c.lineWidth=1.8;c.stroke()
+  for(let j=0;j<3;j++){const a=hash(seed+i*9+j)*TAU,xx=cx+Math.cos(a)*rr*.53,yy=cy+Math.sin(a)*rr*.53;c.beginPath();c.moveTo(xx-3,yy+2);c.quadraticCurveTo(xx,yy-5,xx+3,yy+1);c.strokeStyle=p.ink;c.lineWidth=1.1;c.stroke()}
+ }
+ c.restore()
+}
+function lamp(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,t:number,seed:number,hour:number){
+ const [px,py]=iso(x,y),night=lightAt(hour).night
+ if(night>.06){const g=c.createRadialGradient(px,py-61,0,px,py-61,38);g.addColorStop(0,'rgba(255,220,108,'+(.28*night*(.95+.05*Math.sin(t+seed)))+')');g.addColorStop(1,'rgba(255,220,108,0)');c.fillStyle=g;c.fillRect(px-38,py-99,76,76)}
+ oval(c,px,py,6,3,p.ink);path(c,[[px,py],[px,py-54]],p.ink,2.9)
+ polygon(c,[[px-7,py-71],[px+7,py-71],[px+4,py-54],[px-4,py-54]],p.yellow,p.ink,1.7)
+ polygon(c,[[px-9,py-71],[px,py-79],[px+9,py-71]],p.ink,'');path(c,[[px,py-71],[px,py-54]],p.ink,1.1)
+}
+function potted(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,seed:number,t:number){
+ const [px,py]=iso(x,y);oval(c,px,py,11,4,p.shadow);polygon(c,[[px-10,py-13],[px+10,py-13],[px+7,py],[px-7,py]],p.paper,p.ink,1.5);oval(c,px,py-13,10,3,p.side,p.ink)
+ for(let i=0;i<6;i++){const xx=px+(hash(seed+i)-.5)*24+Math.sin(t*.5+i)*1.3,yy=py-22-hash(seed+i+12)*16;path(c,[[px,py-13],[xx,yy]],p.ink,1.2);oval(c,xx,yy,4.8,4.4,i===1?p.yellow:p.paper,p.ink,1.1)}
+}
+function bench(c:CanvasRenderingContext2D,x:number,y:number,p:Palette){
+ const [a,b]=iso(x,y,11),[d,e]=iso(x+43,y,11),[f,g]=iso(x+43,y+13,11),[h,i]=iso(x,y+13,11)
+ path(c,[[a,b+11],[a,b],[a,b-15]],p.ink,2.6);path(c,[[d,e+11],[d,e],[d,e-15]],p.ink,2.6)
+ polygon(c,[[a,b],[d,e],[f,g],[h,i]],p.wall,p.ink,1.6);polygon(c,[[a,b-14],[d,e-14],[d,e-5],[a,b-5]],p.wall,p.ink,1.5);path(c,[[f,g],[f,g+11]],p.ink,2.6);path(c,[[h,i],[h,i+11]],p.ink,2.6)
+}
+function cafe(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,seed:number,t:number){
+ // A small gathering, cups with steam, and a wind-animated umbrella.
+ person(c,x-18,y-17,p,seed,t,0,'white',1,0,1,.72);person(c,x+20,y+10,p,seed+1,t,0,seed%2?'yellow':'blue',-1,0,1,.72)
+ const [px,py]=iso(x,y,18);path(c,[[px,py],[px,py+20]],p.ink,2.6);oval(c,px,py,25,12,p.paper,p.ink,1.7)
+ for(const side of [-1,1]){const xx=px+side*9;oval(c,xx,py-1,4,2.2,p.yellow,p.ink,1);c.beginPath();c.moveTo(xx-3,py-2);c.lineTo(xx-2,py+2);c.quadraticCurveTo(xx,py+5,xx+3,py+2);c.lineTo(xx+4,py-2);c.strokeStyle=p.ink;c.lineWidth=1;c.stroke();for(let i=0;i<2;i++){const a=(t*.42+i*.5+seed*.1)%1;c.globalAlpha=(1-a)*.55;c.beginPath();c.moveTo(xx,py-5-a*17);c.quadraticCurveTo(xx+5,py-12-a*17,xx+1,py-16-a*17);c.strokeStyle=p.ink;c.lineWidth=.9;c.stroke();c.globalAlpha=1}}
+ const [ux,uy]=iso(x,y,59),wind=Math.sin(t*.6+seed)*1.4
+ path(c,[[px,py],[ux+wind,uy-7]],p.ink,2)
+ oval(c,ux+wind,uy,38,15,seed%3===0?p.blue:p.paper,p.ink,1.8)
+ polygon(c,[[ux-38+wind,uy],[ux+wind,uy-22],[ux+38+wind,uy],[ux+wind,uy+12]],seed%3===0?p.blue:p.paper,p.ink,1.6)
+ path(c,[[ux+wind,uy-22],[ux-13+wind,uy+10]],p.ink,1.2);path(c,[[ux+wind,uy-22],[ux+13+wind,uy+10]],p.ink,1.2)
+}
+function fountain(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,t:number){
+ const [px,py]=iso(x,y);oval(c,px,py+3,86,40,p.shadow);oval(c,px,py,82,35,p.stone,p.ink,2.3)
+ oval(c,px,py-8,82,35,p.wall,p.ink,2);oval(c,px,py-8,70,27,p.water,p.ink,1.6)
+ for(let i=0;i<5;i++){const f=(t*.25+i*.2)%1;c.globalAlpha=(1-f)*.65;oval(c,px,py-9,12+57*f,5+20*f,'',p.blue,.85);c.globalAlpha=1}
+ polygon(c,[[px-13,py-13],[px+13,py-13],[px+7,py-46],[px-7,py-46]],p.wall,p.ink,1.7);oval(c,px,py-49,26,8,p.wall,p.ink,1.9);oval(c,px,py-52,23,6,p.water,p.ink,1.4)
+ path(c,[[px,py-52],[px,py-76]],p.ink,2.6)
+ for(let i=0;i<12;i++){const f=(t*.7+i/12)%1,s=i%2?1:-1,xx=px+s*(8+f*32),yy=py-75-16*Math.sin(f*Math.PI)+f*65;oval(c,xx,yy,1.6,2.3,p.blue)}
+ for(const side of [-1,1]){c.beginPath();c.moveTo(px,py-76);c.quadraticCurveTo(px+side*28,py-105,px+side*44,py-14);c.strokeStyle=p.blue;c.lineWidth=1.2;c.stroke()}
+}
+function dog(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,t:number){
+ const [px,py]=iso(x,y);c.save();c.translate(px,py)
+ oval(c,0,0,12,4,p.shadow);const run=Math.sin(t*9)*2
+ for(let i=0;i<4;i++){const xx=-8+i*5;path(c,[[xx,-9],[xx+run*(i%2===0?1:-1),-2]],p.ink,2.5)}
+ oval(c,-2,-12,11,7,p.paper,p.ink,1.7);oval(c,8,-17,6,6,p.paper,p.ink,1.55);oval(c,11,-16,2.5,2.5,p.ink);oval(c,5,-21,3,4,p.ink)
+ c.beginPath();c.moveTo(-12,-13);c.quadraticCurveTo(-22,-16+Math.sin(t*5)*4,-17,-23+Math.cos(t*5)*4);c.strokeStyle=p.ink;c.lineWidth=2;c.stroke();c.restore()
+}
+function musician(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,t:number){
+ const [px,py]=iso(x,y);person(c,x,y,p,29,t,0,'white',1,0,1,.88)
+ c.save();c.translate(px,py);oval(c,8,-22,10,8,p.yellow,p.ink,1.5);oval(c,12,-22,4,4,p.ink);path(c,[[13,-23],[29,-32]],p.ink,3.3);path(c,[[1,-27],[10+Math.sin(t*5)*4,-20]],p.paper,3);oval(c,-9,11,15,5,p.ink);oval(c,-9,9,13,3.5,p.side,p.ink,1)
+ for(let i=0;i<3;i++){const f=(t*.27+i*.33)%1,xx=26+f*14,yy=-42-f*28;c.globalAlpha=Math.sin(f*Math.PI)*.6;oval(c,xx,yy,2.5,1.7,p.ink);path(c,[[xx+2,yy],[xx+2,yy-9],[xx+7,yy-8]],p.ink,1.2)}c.globalAlpha=1;c.restore()
+}
+function bicycle(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,t:number){
+ const [px,py]=iso(x,y);c.save();c.translate(px,py);c.scale(.83,.83);oval(c,0,0,29,4,p.shadow)
+ for(const xx of [-17,20]){oval(c,xx,-12,11,11,p.paper,p.ink,1.8);for(let j=0;j<6;j++){const a=j*TAU/6+t*5;path(c,[[xx,-12],[xx+Math.cos(a)*10,-12+Math.sin(a)*10]],p.ink,.7)}}
+ path(c,[[-17,-12],[-3,-33],[7,-12],[-17,-12],[20,-12],[11,-32],[7,-35]],p.blue,2.6)
+ c.save();c.translate(0,-19);c.scale(.72,.72);miniPerson(c,p,42,t,1,'yellow',1);c.restore();c.restore()
+}
+function tram(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,t:number){
+ const w=105,d=53,h=48,xx=x-w/2,yy=y-d/2
+ rect(c,xx+4,yy+4,w,d,p,p.shadow)
+ polygon(c,[iso(xx,yy+d,3),iso(xx+w,yy+d,3),iso(xx+w,yy+d,h),iso(xx,yy+d,h)],p.blue,p.ink,2.2)
+ polygon(c,[iso(xx+w,yy,3),iso(xx+w,yy+d,3),iso(xx+w,yy+d,h),iso(xx+w,yy,h)],p.blue,p.ink,2.2)
+ polygon(c,[iso(xx,yy,h),iso(xx+w,yy,h),iso(xx+w,yy+d,h),iso(xx,yy+d,h)],p.paper,p.ink,2.2)
+ const b={x:xx,y:yy,w,d,h,style:0,seed:89,accent:0,shop:false}
+ for(let i=0;i<4;i++)windowArt(c,b,'front',6+i*25,20,20,21,p,t,101+i,true)
+ face(c,b,'side',8,16,37,27,p.window,p.ink,1.6)
+ for(const q of [12,w-15]){const a=iso(xx+q,yy+d,4);oval(c,a[0],a[1]+3,6,6,p.ink)}
+ for(const q of [10,d-8]){const a=iso(xx+w,yy+q,10);oval(c,a[0],a[1],3.5,3.5,p.yellow,p.ink)}
+ path(c,[iso(xx+31,yy+12,h+1),iso(xx+51,yy+27,h+12),iso(xx+68,yy+12,h+1)],p.ink,2)
+}
+
+const trees: {x:number;y:number;r:number;s:number}[]=[...treeAtPlaceholder]
+const treeAt=(x:number,y:number,r:number,s:number)=>trees.push({x,y,r,s})
+for(let i=0;i<12;i++){const x=-940+i*79;treeAt(x,-85,.66+hash(i)*.26,70+i);if(i%2===0)treeAt(x+35,88,.71,120+i)}
+for(const [i,[x,y,r]] of [[-15,-216,1],[60,-207,1.08],[180,-211,.9],[321,-223,1.1],[450,-212,.92],[470,-110,.9],[475,198,1],[408,264,.93],[239,283,1.07],[75,265,.95],[-45,250,.85],[-65,155,.68],[680,-350,1.2],[684,230,1.0],[763,290,1],[-560,288,1],[-840,291,1.1],[-370,287,.9],[-850,-307,.9],[-511,-322,.95],[-201,-331,1.1]] .entries())treeAt(x,y,r,200+i)
+for(const y of [-730,-300,464,620])for(let x=-990;x<960;x+=145)if(hash(x+y)>.35)treeAt(x,y,.65+hash(x+y+5)*.33,Math.round(x+y+2000))
+
 export class CityEngine{
- app=new Application();private scenes!:Record<SceneId,Scene>;private hero!:Actor;private hero2!:Actor;private passer!:Actor;private bike!:Bike;private crowd:Actor[]=[];private maskA=new Graphics();private maskP=new Graphics();private observer?:ResizeObserver;private ready=false;private destroyed=false;private initialized=false;private intro=0;private progress=0;private target=0;private t=0;private width=1;private height=1;private hour=localHour();private lastTime=0
+ canvas=document.createElement('canvas')
+ private ctx:CanvasRenderingContext2D
+ private raf=0;private observer?:ResizeObserver;private destroyed=false
+ private intro=0;private progress=0;private target=0;private time=0;private last=0;private width=1;private height=1;private dpr=1;private hour=localHour();private clockSample=0
+ private center:V=[0,0];private zoom=1;private offset:V=[0,0];private p:Palette=palette(this.hour)
+ private buildingCache=new Map<number,{canvas:HTMLCanvasElement;left:number;top:number;width:number;height:number;quality:number}>()
  private host:HTMLElement;private paint:(f:Frame)=>void;private reduced:boolean
- constructor(host:HTMLElement,paint:(f:Frame)=>void,reduced:boolean){this.host=host;this.paint=paint;this.reduced=reduced}
- async init(){
-  await this.app.init({background:0xffffff,antialias:true,resolution:Math.min(devicePixelRatio||1,1.65),autoDensity:true,width:Math.max(this.host.clientWidth,1),height:Math.max(this.host.clientHeight,1),preference:'webgl',powerPreference:'high-performance'});this.initialized=true
-  if(this.destroyed){this.app.destroy(true,{children:true});return}
-  this.host.appendChild(this.app.canvas);this.app.canvas.setAttribute('aria-hidden','true')
-  const base=import.meta.env.BASE_URL+'assets/';const [a,b,c]=await Promise.all(['overview','alley','plaza'].map(s=>Assets.load<Texture>(base+s+'.webp')))
+ constructor(host:HTMLElement,paint:(f:Frame)=>void,reduced:boolean){this.host=host;this.paint=paint;this.reduced=reduced;this.ctx=this.canvas.getContext('2d',{alpha:false})!;if(!this.ctx)throw new Error('Canvas 2D is unavailable')}
+ async init(){this.host.appendChild(this.canvas);this.canvas.setAttribute('aria-hidden','true');this.canvas.dataset.renderer='live-vector';this.observer=new ResizeObserver(()=>{this.resize();this.render()});this.observer.observe(this.host);this.resize();this.render();this.raf=requestAnimationFrame(this.tick)}
+ setIntro(v:number){this.intro=clamp(v)}
+ setProgress(v:number){this.target=clamp(v)}
+ capture(){this.render();return this.canvas}
+ private resize(){this.width=Math.max(1,this.host.clientWidth);this.height=Math.max(1,this.host.clientHeight);this.dpr=Math.min(devicePixelRatio||1,1.7);this.canvas.width=Math.round(this.width*this.dpr);this.canvas.height=Math.round(this.height*this.dpr);this.canvas.style.width=this.width+'px';this.canvas.style.height=this.height+'px'}
+ private tick=(now:number)=>{if(this.destroyed)return;const dt=this.last?Math.min(.06,(now-this.last)/1000):0;this.last=now;if(this.intro<.97){this.raf=requestAnimationFrame(this.tick);return}if(!this.reduced)this.time+=dt
+ const old=this.progress;this.progress=this.reduced?this.target:lerp(old,this.target,1-Math.exp(-Math.max(dt,.015)*9));if(Math.abs(this.target-this.progress)<.00015)this.progress=this.target
+ if(now-this.clockSample>2000){const hour=localHour();if(hour!==this.hour){this.hour=hour;this.p=palette(this.hour);this.buildingCache.clear()}this.clockSample=now}
+ this.render(Math.min(1,Math.abs(this.progress-old)*820));this.raf=requestAnimationFrame(this.tick)}
+ private worldToScreen(x:number,y:number,z=0):V{const a=iso(x,y,z);return[a[0]*this.zoom+this.offset[0],a[1]*this.zoom+this.offset[1]]}
+ private visible(x:number,y:number,r=160){const [px,py]=this.worldToScreen(x,y);return px>-r*this.zoom&&px<this.width+r*this.zoom&&py>-r*this.zoom&&py<this.height+r*this.zoom}
+ private camera(v:number,hero:Point){
+  const mobile=this.width/this.height<.85,base=mobile?Math.max(.67,this.width/570):Math.max(.72,Math.min(this.width/1220,this.height/790))
+  const approach=smooth(0,.17,v),open=smooth(.49,.67,v),ending=smooth(.76,1,v)
+  const overall=iso(-45,18,62),follow=iso(hero.x+lerp(55,112,open),hero.y-lerp(24,3,open),lerp(43,64,open)),plaza=iso(235,44,65)
+  const followX=lerp(follow[0],plaza[0],ending*.96),followY=lerp(follow[1],plaza[1],ending*.96)
+  this.center=[lerp(overall[0],followX,approach),lerp(overall[1],followY,approach)]
+  this.zoom=base*lerp(mobile?.69:.65,lerp(mobile?1.42:1.48,mobile?.98:1.02,open),approach)*(1-ending*.09)
+  this.offset=[this.width*.5-this.center[0]*this.zoom,this.height*(.47+approach*.07)-this.center[1]*this.zoom]
+ }
+ private architecture(c:CanvasRenderingContext2D,b:Building,t:number){
+  // Cache each building's static vector paths separately at the current pixel density.
+  // The world never becomes a single flattened plate; inhabitants, awnings and roofs remain live.
+  const p=this.p,quality=this.zoom*this.dpr>1.23?2:1.25
+  let tile=this.buildingCache.get(b.seed)
+  if(!tile||tile.quality<quality){
+   const {x,y,w,d,h}=b,points=[iso(x,y),iso(x+w+36,y+15),iso(x+w+36,y+d+36),iso(x,y+d+30),iso(x,y,h+120),iso(x+w,y,h+120),iso(x+w,y+d,h+120),iso(x,y+d,h+120)]
+   const left=Math.floor(Math.min(...points.map(v=>v[0]))-14),right=Math.ceil(Math.max(...points.map(v=>v[0]))+14),top=Math.floor(Math.min(...points.map(v=>v[1]))-8),bottom=Math.ceil(Math.max(...points.map(v=>v[1]))+12)
+   const canvas=document.createElement('canvas'),width=right-left,height=bottom-top;canvas.width=Math.ceil(width*quality);canvas.height=Math.ceil(height*quality)
+   const ctx=canvas.getContext('2d')!;ctx.setTransform(quality,0,0,quality,-left*quality,-top*quality);ctx.lineJoin='round';ctx.lineCap='round';drawBuilding(ctx,b,p,0,1)
+   tile={canvas,left,top,width,height,quality};this.buildingCache.set(b.seed,tile)
+  }
+  c.drawImage(tile.canvas,tile.left,tile.top,tile.width,tile.height)
+  // Front-room inhabitants, rooftop gardens and the clock tower are part of the live geometry.
+  roofLife(c,b,p,t);cutaway(c,b,p,t)
+  if(b.shop&&this.zoom>.73&&b.seed%2===0){
+   const count=Math.max(2,Math.floor(b.w/(b.style===0?47:b.style===2?38:32))),n=Math.max(2,count-1),cw=b.w/n,u=cw+5
+   // Keep the motion inside the shop's actual window rather than drawing over its awning.
+   const [px,py]=inFace(b,'front',u+(cw-10)*.52,11)
+   c.save();c.translate(px,py);c.scale(.24,.24);miniPerson(c,p,b.seed+99,t,.12,'yellow',1);c.restore()
+  }
+ }
+ private ground(c:CanvasRenderingContext2D,p:Palette,t:number){
+  // Continuous block grid, paving on an actual plane; foreground and background meet naturally.
+  rect(c,-1210,-950,2300,1990,p,p.ground)
+  for(const y of [-720,-320,303,465,635]){rect(c,-1170,y-26,2230,52,p,p.stone);for(const dy of [-26,26])path(c,[iso(-1170,y+dy),iso(1060,y+dy)],p.muted,1.2)}
+  for(const x of [-1002,-58,704,971]){rect(c,x-27,-900,54,1860,p,p.stone);for(const dx of [-27,27])path(c,[iso(x+dx,-900),iso(x+dx,960)],p.muted,1)}
+  rect(c,-1100,-70,1025,140,p,p.stone,0,p.ink)
+  for(let x=-1090;x<-70;x+=39){for(let y=-70;y<70;y+=23){const a=x+((Math.floor((y+70)/23)%2)*19);path(c,[iso(a,y),iso(a,y+23)],p.muted,.65)}}
+  for(let y=-47;y<70;y+=23)path(c,[iso(-1100,y),iso(-75,y)],p.muted,.65)
+  for(const y of [-77,77])path(c,[iso(-1090,y),iso(-73,y)],p.ink,1.8)
+  rect(c,-82,-232,590,487,p,p.stone,0,p.ink)
+  // Square with engraved diamond paving; visible around the fountain.
+  for(let x=-82;x<508;x+=53)path(c,[iso(x,-232),iso(x,255)],p.muted,.72)
+  for(let y=-232;y<255;y+=39)path(c,[iso(-82,y),iso(508,y)],p.muted,.72)
+  const [cx,cy]=iso(250,3)
+  for(const r of [132,143,158])oval(c,cx,cy,r*1.225,r*.65,'',p.muted,.85)
+  // A canal and stone bridge, both in the same map.
+  rect(c,693,-850,81,1870,p,p.water,0,p.ink)
+  for(let i=0;i<40;i++){const x=700+hash(i+14)*60,y=-850+((i*47+t*14)%1820),a=iso(x,y);path(c,[[a[0]-9,a[1]],[a[0]+9,a[1]-2]],p.paper,1.15)}
+  rect(c,675,-58,117,101,p,p.stone,5,p.ink)
+  for(let i=0;i<5;i++)path(c,[iso(675+i*23,-58,5),iso(675+i*23,43,5)],p.muted,1)
+  for(const y of [-58,43]){path(c,[iso(675,y,17),iso(792,y,17)],p.ink,3);for(let x=675;x<=792;x+=19)path(c,[iso(x,y,5),iso(x,y,17)],p.ink,1.65)}
+  // Tram tracks and a small garden.
+  for(const y of [440,462]){path(c,[iso(-1150,y),iso(1040,y)],p.muted,2);path(c,[iso(-1150,y+3),iso(1040,y+3)],p.paper,1)}
+  for(let x=-1120;x<1030;x+=30)path(c,[iso(x,437),iso(x,469)],p.muted,1)
+ }
+ private render(walk=0){
   if(this.destroyed)return
-  const make=(tex:Texture):Scene=>{const root=new Container(),world=new Container(),bg=new Sprite(tex),lights:Sprite[]=[],fx=new Graphics(),actors=new Container();bg.width=W;bg.height=H;world.addChild(bg,fx,actors);root.addChild(world);this.app.stage.addChild(root);actors.sortableChildren=true;return{root,world,bg,lights,fx,actors,x:0,y:0,scale:1}}
-  this.scenes={overview:make(a),alley:make(b),plaza:make(c)};this.app.stage.addChild(this.maskA,this.maskP);this.scenes.alley.root.mask=this.maskA;this.scenes.plaza.root.mask=this.maskP
-  const glow=glowTexture();for(const id of ['overview','alley','plaza'] as SceneId[]){for(const [i,p] of windows[id].entries()){const s=new Sprite(glow);s.anchor.set(.5);s.position.set(p.x,p.y);s.width=s.height=68+i%3*12;s.blendMode='screen';this.scenes[id].world.addChildAt(s,1);this.scenes[id].lights.push(s)}}
-  this.hero=new Actor(BLUE,0,true);this.hero2=new Actor(BLUE,0,true);this.passer=new Actor(0xeeeeee,2);this.bike=new Bike()
-  this.scenes.alley.actors.addChild(this.hero.root,this.passer.root,this.bike.root);this.scenes.plaza.actors.addChild(this.hero2.root)
-  this.crowd=people.map(p=>{const a=new Actor(p.color,p.kind);this.scenes.plaza.actors.addChild(a.root);return a})
-  this.ready=true;this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(this.host);this.resize();this.app.ticker.maxFPS=60;this.app.ticker.add(t=>this.tick(t.deltaMS/1000));this.tick(0)
+  const v=this.progress,t=this.time,p=this.p,c=this.ctx
+  const heroT=smooth(.07,.75,v),hero=route(heroPath,heroT),heroNext=route(heroPath,Math.min(1,heroT+.004))
+  this.camera(v,hero)
+  c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle=p.paper;c.fillRect(0,0,this.width,this.height)
+  c.translate(...this.offset);c.scale(this.zoom,this.zoom);c.lineJoin='round';c.lineCap='round'
+  this.ground(c,p,t)
+  const items:Entity[]=[]
+  const add=(x:number,y:number,r:number,draw:()=>void,depth=x+y)=>{if(this.visible(x,y,r))items.push({depth,draw})}
+  for(const b of buildings)add(b.x+b.w/2,b.y+b.d/2,Math.max(b.h+90,250),()=>this.architecture(c,b,t),b.x+b.y+b.w+b.d)
+  for(const tr of trees)add(tr.x,tr.y,100,()=>tree(c,tr.x,tr.y,p,t,tr.s,tr.r))
+  for(let i=0;i<13;i++){const x=-1020+i*79,y=i%2===0?-62:65;add(x,y,90,()=>lamp(c,x,y,p,t,i,this.hour))}
+  for(let i=0;i<7;i++){const a=i*TAU/7,x=241+Math.cos(a)*245,y=6+Math.sin(a)*209;add(x,y,85,()=>lamp(c,x,y,p,t,30+i,this.hour))}
+  for(let i=0;i<11;i++){const x=-944+i*89,y=i%2?-76:79;add(x,y,55,()=>potted(c,x,y,p,i,t))}
+  for(const [x,y] of [[-890,87],[-550,-75],[-230,78],[-15,-187],[130,236],[394,218],[440,-182],[630,225]])add(x,y,70,()=>bench(c,x,y,p))
+  for(const [i,[x,y]] of [[-690,-94],[-366,-95],[-128,-88],[15,-181],[97,-190],[441,-182],[453,205],[54,227],[490,112]].entries())add(x,y,95,()=>cafe(c,x,y,p,i+17,t))
+  add(246,-24,120,()=>fountain(c,246,-24,p,t),222)
+  add(116,-163,80,()=>musician(c,116,-163,p,t))
+  const dogX=388+Math.sin(t*.045)*48,dogY=218+Math.cos(t*.045)*13;add(dogX,dogY,85,()=>{person(c,dogX-22,dogY+8,p,23,t,.45,'white',1,0,1,.89);dog(c,dogX+12,dogY-7,p,t)})
+  // More than twenty local residents take separate routes or inhabit the cafés.
+  for(let i=0;i<16;i++){
+   const phase=(t*(.009+(i%3)*.002)+hash(i*27+6))%2,travel=phase<=1?phase:2-phase,x=-1040+travel*1000,y=(i%2?-1:1)*(28+hash(i+2)*22)
+   const backwards=phase>1,xx=x
+   add(xx,y,70,()=>person(c,xx,y,p,60+i,t,1,i%4===0?'blue':i%5===0?'yellow':'white',backwards?-1:1,0,.8,.72+hash(i+64)*.13))
+  }
+  for(let i=0;i<8;i++){const a=t*.075*(1-smooth(.65,.89,v))+i*TAU/8,x=244+Math.cos(a)*206,y=18+Math.sin(a)*181;add(x,y,80,()=>person(c,x,y,p,80+i,t,.75*(1-smooth(.68,.85,v)),i%3===0?'yellow':'white',Math.sin(a)>0?-1:1,smooth(.78+i*.008,.9+i*.004,v),.9,.83))}
+  for(const [i,d] of doubts.entries())add(d.x,d.y,72,()=>person(c,d.x,d.y,p,31+i,t,0,i%2?'white':'blue',i%2?-1:1,0,.06,.94))
+  for(const d of crowd){const response=smooth(d.at,d.at+.035,v);add(d.x,d.y,90,()=>person(c,d.x,d.y,p,d.seed+13,t,0,d.color,d.x<240?1:-1,response*(.82+.12*Math.sin(t*4+d.seed)),.7+.3*response,.98))}
+  const bikePhase=(t*.026+.22)%1,bx=-1050+bikePhase*920;add(bx,-28,80,()=>bicycle(c,bx,-28,p,t))
+  const trX=-1150+((t*29+850)%2190);add(trX,450,135,()=>tram(c,trX,450,p,t))
+  add(hero.x,hero.y,100,()=>person(c,hero.x,hero.y,p,4,t,walk,'blue',heroNext.x-heroNext.y>=hero.x-hero.y?1:-1,0,lerp(.15,1,smooth(.47,.75,v)),1.15),hero.x+hero.y+.3)
+  items.sort((a,b)=>a.depth-b.depth);for(const e of items)e.draw()
+  // Fine living details above the geometry: birds, a few windblown petals and drawn movement lines.
+  for(let i=0;i<9;i++){const f=(t*.036+i/9)%1,x=-880+f*1520,y=-350+hash(i+22)*530,z=220+hash(i+62)*55,[px,py]=iso(x,y,z),flap=3+Math.sin(t*6+i)*2;c.beginPath();c.moveTo(px-8,py-flap);c.quadraticCurveTo(px-3,py-flap-1,px,py);c.quadraticCurveTo(px+4,py-flap-1,px+8,py-flap);c.strokeStyle=p.ink;c.lineWidth=1.5;c.stroke()}
+  for(let i=0;i<18;i++){const f=(t*.08+hash(i))%1,tr=trees[i*3%trees.length],a=iso(tr.x+Math.sin(f*5+i)*20+f*29,tr.y+f*2,70*tr.r*(1-f));c.globalAlpha=Math.sin(f*Math.PI)*.65;oval(c,a[0],a[1],2.7,1.4,p.paper,p.ink,.9);c.globalAlpha=1}
+  // All DOM callouts track actual world positions, not screen percentages.
+  const voices=cues.map(cue=>{const [x,y]=this.worldToScreen(cue.at.x,cue.at.y,66),a=smooth(cue.start,cue.start+.027,v)*(1-smooth(cue.end-.03,cue.end,v))*smooth(.65,1,this.intro);return{cue,x:clamp(x,this.width*.11,this.width*.89),y:clamp(y,75,this.height*.78),alpha:a}})
+  this.paint({intro:this.intro,progress:v,hour:this.hour,final:smooth(.92,.995,v),voices})
  }
- setIntro(p:number){this.intro=clamp(p)}
- setProgress(p:number){this.target=clamp(p)}
- private resize(){if(!this.ready)return;this.width=Math.max(1,this.host.clientWidth);this.height=Math.max(1,this.host.clientHeight);this.app.renderer.resize(this.width,this.height)}
- private cam(s:Scene,p:Point,z:number){const k=Math.max(this.width/W,this.height/H)*z;s.scale=k;s.x=clamp(this.width/2-p.x*k,this.width-W*k,0);s.y=clamp(this.height/2-p.y*k,this.height-H*k,0);s.world.position.set(s.x,s.y);s.world.scale.set(k)}
- private mask(g:Graphics,p:number){g.clear();if(p<=.0001){g.rect(this.width+8,0,1,1).fill(0xffffff);return}if(p>=.9999){g.rect(0,0,this.width,this.height).fill(0xffffff);return}const x=this.width*(1-p),s=Math.min(88,this.width*.12);g.poly([x-s,0,this.width,0,this.width,this.height,x+s,this.height]).fill(0xffffff)}
- private lighting(){const l=lightAt(this.hour),{r,g,b}=l;this.scenes.overview.bg.tint=rgb(r,g,b);this.scenes.alley.bg.tint=rgb(r*.91,g*.92,b*.93);this.scenes.plaza.bg.tint=rgb(lerp(r,255,.23),lerp(g,251,.19),lerp(b,241,.16));for(const id of ['overview','alley','plaza'] as SceneId[])for(const [i,s] of this.scenes[id].lights.entries())s.alpha=l.night*(.45+.07*Math.sin(i*2.4+this.t*.6))+(id==='plaza'?.055:0)}
- private effects(id:SceneId,t:number){
-  const g=this.scenes[id].fx;g.clear()
-  if(id==='plaza'){for(let i=0;i<9;i++){const f=(t*.46+i/9)%1,x=968+Math.sin(i*1.75)*39*f,y=286-47*Math.sin(f*Math.PI)+f*50;g.circle(x,y,2).fill({color:BLUE,alpha:(1-f)*.8})}for(let i=0;i<3;i++){const f=(t*.32+i/3)%1;g.ellipse(968,375,23+58*f,3+8*f).stroke({color:BLUE,width:1.6,alpha:(1-f)*.56})}}
-  const cups:Point[]=id==='alley'?[{x:1472,y:540},{x:1520,y:537}]:id==='plaza'?[{x:431,y:486},{x:578,y:437},{x:1274,y:479}]:[{x:147,y:701},{x:502,y:498},{x:1440,y:426}]
-  for(const [i,c] of cups.entries())for(let j=0;j<2;j++){const f=(t*.4+j*.5+i*.21)%1,x=c.x+Math.sin(t*1.8+j)*3;g.moveTo(x,c.y-4-f*26).quadraticCurveTo(x+9,c.y-14-f*26,x+1,c.y-21-f*26).stroke({color:INK,width:1.6,alpha:(1-f)*.55,cap:'round'})}
-  const trees:Point[]=id==='alley'?[{x:50,y:65},{x:1170,y:85}]:id==='plaza'?[{x:572,y:234},{x:800,y:190}]:[{x:1170,y:130},{x:812,y:410}]
-  for(const [i,c] of trees.entries())for(let j=0;j<4;j++){const f=(t*.1+j*.249+i*.21)%1;g.ellipse(c.x+Math.sin(f*8+j)*28+f*29,c.y+f*82,3.1,1.6).stroke({color:INK,width:1.3,alpha:Math.sin(Math.PI*f)*.48})}
- }
- private tick(dt:number){
-  if(this.destroyed||!this.ready)return;if(!this.reduced)this.t+=Math.min(.06,dt)
-  const prior=this.progress, p=this.reduced?this.target:lerp(prior,this.target,1-Math.exp(-Math.max(dt,.018)*11));this.progress=Math.abs(p-this.target)<.00015?this.target:p
-  const v=this.progress,t=this.t,walk=Math.min(1,Math.abs(v-prior)*720),mobile=this.width/this.height<.9
-  if(performance.now()-this.lastTime>2000){this.lastTime=performance.now();this.hour=localHour()}
-  const introTurn=smooth(.45,1,this.intro),turn=smooth(.46,.605,v),a=route(alleyRoute,smooth(0,.53,v)),q=route(plazaRoute,smooth(.55,.77,v))
-  this.cam(this.scenes.overview,{x:lerp(800,490,introTurn),y:lerp(450,630,introTurn)},lerp(1.015,1.42,introTurn))
-  this.cam(this.scenes.alley,{x:a.x+lerp(125,20,smooth(.1,.48,v)),y:a.y-105},mobile?1.01:lerp(1.08,1.38,smooth(0,.16,v)))
-  this.cam(this.scenes.plaza,{x:lerp(q.x+40,800,smooth(.75,.95,v)),y:lerp(q.y-155,575,smooth(.72,.95,v))},mobile?1.02:lerp(1.18,1.015,smooth(.66,.94,v)))
-  this.mask(this.maskA,introTurn);this.mask(this.maskP,introTurn*turn);this.scenes.overview.root.visible=introTurn<.999;this.scenes.alley.root.visible=introTurn>.001&&turn<.999;this.scenes.plaza.root.visible=turn>.001
-  this.hero.update(a.x,a.y,lerp(170,52,smooth(.1,.53,v)),1,t,walk,0,.12+smooth(.39,.53,v)*.8)
-  const phase=(t*.025+.48)%1,b=route(alleyRoute,1-phase);this.passer.update(b.x+35,b.y-20,lerp(50,129,phase),-1,t,1,0,1,7)
-  const bi=route(alleyRoute,(t*.052+.18)%1);this.bike.root.visible=v<.38;this.bike.update(bi.x+28,bi.y-20,lerp(1.26,.52,(t*.052+.18)%1),t)
-  this.hero2.update(q.x,q.y,135,1,t,walk,0,smooth(.62,.77,v))
-  this.crowd.forEach((actor,i)=>{const c=people[i],response=smooth(c.at,c.at+.038,v);actor.update(c.x+Math.sin(t*.37+i)*2.5,c.y,c.size,c.flip,t,0,response,lerp(.78,1,response),i+1)})
-  this.lighting();for(const id of ['overview','alley','plaza'] as SceneId[])if(this.scenes[id].root.visible)this.effects(id,t)
-  const speech=cues.map(cue=>{const s=this.scenes[cue.scene],x=cue.at.x*s.scale+s.x,y=cue.at.y*s.scale+s.y,alpha=smooth(cue.start,cue.start+.035,v)*(1-smooth(cue.end-.04,cue.end,v))*introTurn*(cue.scene==='plaza'?turn:1-turn);return{cue,x:clamp(x,this.width*.19,this.width*.81),y:clamp(y,90,this.height*.75),alpha}})
-  this.paint({intro:this.intro,progress:v,hour:this.hour,final:smooth(.885,.975,v),voices:speech})
- }
- destroy(){this.destroyed=true;this.observer?.disconnect();if(this.initialized){try{this.app.destroy(true,{children:true})}catch{/* partial init */}}}
+ destroy(){this.destroyed=true;cancelAnimationFrame(this.raf);this.observer?.disconnect();this.canvas.remove()}
 }

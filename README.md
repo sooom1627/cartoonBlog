@@ -17,6 +17,14 @@ pnpm exec playwright test
 
 Append `?hour=1`, `?hour=7`, `?hour=13`, or `?hour=18` to test time-dependent light.
 
-The first working slice combines three original environments, independent animated actors and reactions, a bicycle, coffee steam, fountain, leaves, window light, scroll camera and typography. Architectural backgrounds are raster plates, pending individual building occlusion and further independent environmental motion. The ordinary article is initial HTML; React, PixiJS and GSAP own the experience. See [design](docs/PRODUCT.md), [storyboard](docs/STORYBOARD.md), [art direction](docs/ART_DIRECTION.md), [architecture](docs/ARCHITECTURE.md).
+## Living city: second implementation
+
+The initial blog is still rendered in ordinary HTML. When real fonts and the city are ready, the Japanese glyphs are sampled, dispersed into up to 21,000 ink grains, and mapped to the actual pixels of the live vector city. There is no stock image reveal or scene-to-scene raster dissolve.
+
+The experience runs through one continuous projected world: winding walking route, a street, an open square, individually drawn architecture, shop interiors, gardens, moving residents, a cyclist, tram, café patrons, birds, water, and a cheering crowd. Scroll controls one interpolated camera rather than switching backgrounds. Canvas 2D draws the world; static architectural paths are cached per building at appropriate resolution, while environmental actors and details remain animated. React coordinates the editorial overlay and GSAP drives the opening. The previous raster art remains reference/fallback only.
+
+The light is computed from local time. Reduced motion skips the ink sequence and preserves the scroll-controlled story. Automated Chromium tests cover desktop/mobile and capture visual checkpoints as the motion-review workflow artifact.
+
+The current renderer is an isometric 2.5D illustration, not a free-rotation 3D environment. The remaining art-direction refinements are bespoke architectural diversity and character acting.
 
 The existing private mock is separate; no deployment is configured. Before public deployment, confirm rights to the article wording and set the absolute production OGP URL.
