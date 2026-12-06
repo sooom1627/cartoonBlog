@@ -397,7 +397,8 @@ export class CityEngine{
  private previousVoiceProgress=-1;private previousVoiceIntro=-1;private previousVoiceHour=-1;private previousVoiceWidth=0
  private host:HTMLElement;private paint:(f:Frame)=>void;private reduced:boolean
  constructor(host:HTMLElement,paint:(f:Frame)=>void,reduced:boolean){this.host=host;this.paint=paint;this.reduced=reduced;this.ctx=this.canvas.getContext('2d',{alpha:false})!;if(!this.ctx)throw new Error('Canvas 2D is unavailable')}
- async init(){this.host.appendChild(this.canvas);this.canvas.setAttribute('aria-hidden','true');this.canvas.dataset.renderer='live-vector';this.canvas.dataset.revision='r4';this.observer=new ResizeObserver(()=>{if(this.resize())this.render()});this.observer.observe(this.host);this.resize();this.render();this.raf=requestAnimationFrame(this.tick)}
+ async init(){this.host.appendChild(this.canvas);this.canvas.setAttribute('aria-hidden','true');this.canvas.dataset.renderer='live-vector';this.canvas.dataset.revision='r4';this.canvas.dataset.motion=this.reduced?'reduced':'on';this.observer=new ResizeObserver(()=>{if(this.resize())this.render()});this.observer.observe(this.host);this.resize();this.render();this.raf=requestAnimationFrame(this.tick)}
+ enableAmbient(){this.reduced=false;this.last=performance.now();this.canvas.dataset.motion='on'}
  setIntro(v:number){this.intro=clamp(v);if(this.intro>=1&&this.reduced)this.render()}
  setProgress(v:number){this.target=clamp(v);if(this.reduced&&this.progress!==this.target){this.progress=this.target;this.render()}}
  capture(){return this.canvas}
@@ -551,15 +552,25 @@ export class CityEngine{
   const dogX=388+Math.sin(t*.045)*48,dogY=218+Math.cos(t*.045)*13;add(dogX,dogY,85,()=>{person(c,dogX-22,dogY+8,p,23,t,.45,'white',1,0,1,.89);dog(c,dogX+12,dogY-7,p,t)})
   // Walkers cross the lane, stop beside a window, and turn along different sidewalks.
   let ambientSignature=''
+  const spots:{id:string;x:number;y:number;r:number;color:string}[]=[]
+  const track=(id:string,q:Point,color:string,size:number)=>{
+   if(!this.debug||!this.visible(q.x,q.y,5))return
+   ambientSignature+=id+':'+q.x.toFixed(2)+','+q.y.toFixed(2)+';'
+   if(color==='white')return
+   const [x,y]=this.worldToScreen(q.x,q.y,30*size)
+   if(x>14&&x<this.width-14&&y>14&&y<this.height-14)spots.push({id,x,y,r:Math.max(6,11*size*this.zoom),color})
+  }
   for(let i=0;i<16;i++){
    const q=walkCircuit(alleyLoops[i%alleyLoops.length],t,23+hash(i+13)*13,i*3+7)
-   if(this.debug&&this.visible(q.x,q.y,5))ambientSignature+=i+':'+q.x.toFixed(2)+','+q.y.toFixed(2)+';'
-   add(q.x,q.y,70,()=>person(c,q.x,q.y,p,60+i,t,q.walk,i%4===0?'blue':i%5===0?'yellow':'white',q.dir,0,.85,.83+hash(i+64)*.12,(1-q.walk)*.4))
+   const color=i%4===0?'blue':i%5===0?'yellow':'white',size=.88+hash(i+64)*.15
+   track(String(i),q,color,size)
+   add(q.x,q.y,70,()=>person(c,q.x,q.y,p,60+i,t,q.walk,color,q.dir,0,.85,size,(1-q.walk)*.4))
   }
   for(let i=0;i<8;i++){
    const q=walkCircuit(plazaLoops[i%plazaLoops.length],t,23+hash(i+861)*14,i*4+32)
-   if(this.debug&&this.visible(q.x,q.y,5))ambientSignature+='p'+i+':'+q.x.toFixed(2)+','+q.y.toFixed(2)+';'
-   add(q.x,q.y,80,()=>person(c,q.x,q.y,p,80+i,t,q.walk,i%3===0?'yellow':'white',q.dir,0,.9,.93,(1-q.walk)*.45))
+   const color=i%3===0?'yellow':i%4===1?'blue':'white',size=.98
+   track('p'+i,q,color,size)
+   add(q.x,q.y,80,()=>person(c,q.x,q.y,p,80+i,t,q.walk,color,q.dir,0,.9,size,(1-q.walk)*.45))
   }
   for(const [i,d] of doubts.entries()){
    const cue=cues[i],talk=smooth(cue.start,cue.start+.025,v)*(1-smooth(cue.end-.02,cue.end,v))
@@ -574,7 +585,7 @@ export class CityEngine{
    const dir=(305-pos.x)-(95-pos.y)>0?1:-1
    add(pos.x,pos.y,90,()=>person(c,pos.x,pos.y,p,d.seed+4000,t,walk*step,d.color,dir,Math.max(0,lift),.76+.24*response,i===0?1.16:1.05,.28+.30*Math.max(0,Math.sin(t*.8+d.seed))))
   }
-  if(this.debug){this.canvas.dataset.ambient=ambientSignature;this.canvas.dataset.hero=hero.x.toFixed(2)+','+hero.y.toFixed(2);this.canvas.dataset.greeters=[...actorPositions.values()].map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(';');this.canvas.dataset.zoom=this.zoom.toFixed(3)}
+  if(this.debug){this.canvas.dataset.ambient=ambientSignature;this.canvas.dataset.hero=hero.x.toFixed(2)+','+hero.y.toFixed(2);this.canvas.dataset.greeters=[...actorPositions.values()].map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(';');this.canvas.dataset.zoom=this.zoom.toFixed(3);this.canvas.dataset.actorSpots=JSON.stringify(spots)}
   const bikePhase=(t*.026+.22)%1,bx=-1050+bikePhase*920;add(bx,-28,80,()=>bicycle(c,bx,-28,p,t))
   const trX=-1150+((t*29+850)%2190);add(trX,450,135,()=>tram(c,trX,450,p,t))
   add(hero.x,hero.y,100,()=>person(c,hero.x,hero.y,p,4,t,walk*(1-.38*smooth(.16,.3,v)*(1-smooth(.49,.57,v))),'blue',(v>.57&&v<.63)?-1:heroNext.x-heroNext.y>=hero.x-hero.y?1:-1,.54*smooth(.61,.70,v)*(1-smooth(.86,1,v)),lerp(.07,1,smooth(.52,.72,v)),1.15),hero.x+hero.y+.3)

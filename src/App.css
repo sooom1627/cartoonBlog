@@ -25,3 +25,5 @@
 @media(prefers-reduced-motion:reduce){.scroll-hint span::after{animation:none}}
 
 .build-debug{position:absolute;z-index:40;top:12px;left:12px;padding:7px 10px;background:#fff;color:#242424;border:1px solid #333;font:11px/1.35 ui-monospace,monospace;pointer-events:none;max-width:calc(100% - 24px)}
+
+.ambient-opt-in{display:none;position:absolute;z-index:8;bottom:max(52px,calc(env(safe-area-inset-bottom) + 48px));left:max(16px,env(safe-area-inset-left));background:#fff;color:#262626;border:1px solid #333;padding:8px 12px;font-size:12px;cursor:pointer}.stage[data-ready=true] .ambient-opt-in{display:block}

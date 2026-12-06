@@ -1,7 +1,28 @@
-import {test,expect,type Page,type TestInfo} from '@playwright/test'
+import {test,expect,type Page,type TestInfo,type Locator} from '@playwright/test'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {dirname} from 'node:path'
 const capture=async(page:Page,info:TestInfo,name:string)=>{
  if(process.env.CAPTURE_REVIEW==='1')await page.screenshot({path:info.outputPath(name)})
 }
+// Read the actual raster, not just the simulation's coordinates. Each tracked
+// coloured shirt must be visible in the canvas near its projected location.
+const renderedResidents=async(canvas:Locator,withPng=false)=>canvas.evaluate((el,png)=>{
+ const src=el as HTMLCanvasElement,w=src.clientWidth,h=src.clientHeight
+ const tmp=document.createElement('canvas');tmp.width=Math.min(640,w);tmp.height=Math.round(h*tmp.width/w)
+ const ctx=tmp.getContext('2d',{willReadFrequently:true})!;ctx.drawImage(src,0,0,tmp.width,tmp.height)
+ const k=tmp.width/w,rgba=ctx.getImageData(0,0,tmp.width,tmp.height).data
+ const spots=JSON.parse(src.dataset.actorSpots||'[]') as {id:string;x:number;y:number;r:number;color:string}[]
+ const visible=spots.flatMap(s=>{
+  let xsum=0,ysum=0,count=0;const rad=Math.max(3,Math.ceil(s.r*k))
+  for(let y=Math.max(0,Math.round(s.y*k)-rad);y<Math.min(tmp.height,Math.round(s.y*k)+rad);y++)for(let x=Math.max(0,Math.round(s.x*k)-rad);x<Math.min(tmp.width,Math.round(s.x*k)+rad);x++){
+   const off=(y*tmp.width+x)*4,r=rgba[off],g=rgba[off+1],b=rgba[off+2]
+   const matches=s.color==='blue'?b>r+32&&b>g+15:r>170&&g>125&&b<145&&r-g>12
+   if(matches){xsum+=x;ysum+=y;count++}
+  }
+  return count>=5?[{id:s.id,x:xsum/count/k,y:ysum/count/k,px:s.x,py:s.y,count}]:[]
+ })
+ return{visible,png:png?tmp.toDataURL('image/png').split(',')[1]:''}
+},withPng)
 test('glyphs become a continuously drawn city, with the whole story and the ending',async({page},info)=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
  await page.goto('/?hour=13&debug=1',{waitUntil:'domcontentloaded'})
@@ -51,6 +72,18 @@ test('glyphs become a continuously drawn city, with the whole story and the endi
  await expect.poll(async()=>Number(await page.locator('.stage').getAttribute('data-progress')),{timeout:5000}).toBeCloseTo(.80,3)
  const plazaBefore=await canvas.getAttribute('data-ambient')
  await expect.poll(async()=>displacement(plazaBefore,await canvas.getAttribute('data-ambient')),{timeout:8000}).toBeGreaterThan(12)
+ // Verify visible coloured clothing changed position with the actual actor, not
+ // a hidden actor's simulation data or a fountain/tree animation.
+ let imageA=await renderedResidents(canvas,info.project.name==='desktop')
+ await expect.poll(async()=>{if(!imageA.visible.length)imageA=await renderedResidents(canvas,info.project.name==='desktop');return imageA.visible.length},{timeout:10000}).toBeGreaterThan(0)
+ let imageB=imageA
+ await expect.poll(async()=>{
+  imageB=await renderedResidents(canvas,info.project.name==='desktop')
+  return Math.max(0,...imageA.visible.flatMap(a=>imageB.visible.filter(b=>a.id===b.id&&Math.hypot(a.px-b.px,a.py-b.py)>10).map(b=>Math.hypot(a.x-b.x,a.y-b.y))))
+ },{timeout:16000}).toBeGreaterThan(6)
+ if(info.project.name==='desktop'){
+  for(const [i,png] of [imageA.png,imageB.png].entries())if(png){const file=info.outputPath('visible-residents-'+i+'.png');mkdirSync(dirname(file),{recursive:true});writeFileSync(file,Buffer.from(png,'base64'))}
+ }
  console.log('render diagnostics',info.project.name,{pixels:await canvas.evaluate(el=>({w:(el as HTMLCanvasElement).width,h:(el as HTMLCanvasElement).height})),renderMs:await canvas.getAttribute('data-render-ms'),drawHz:await canvas.getAttribute('data-draw-hz')})
  await move(1)
  await expect(page.locator('.stage')).toHaveAttribute('data-phase','final')
@@ -70,4 +103,7 @@ test('night and reduced motion preserve the same city and story',async({page},in
  await capture(page,info,'07-night.png')
  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight))
  await expect(page.locator('.finale')).toHaveAttribute('aria-hidden','false',{timeout:15000})
+ await expect(page.locator('.city-stage canvas')).toHaveAttribute('data-motion','reduced')
+ await page.getByRole('button',{name:'街を動かす'}).click()
+ await expect(page.locator('.city-stage canvas')).toHaveAttribute('data-motion','on')
 })

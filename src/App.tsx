@@ -11,12 +11,13 @@ function App(){
  const diagnostics=useRef<HTMLOutputElement>(null)
  const voiceRefs=useRef(new Map<string,HTMLDivElement>()),engineRef=useRef<CityEngine|null>(null)
  const [failed,setFailed]=useState(false),[finished,setFinished]=useState(false)
+ const [offerMotion,setOfferMotion]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches&&params.get('motion')!=='1')
  useEffect(()=>{
   let disposed=false,animation=0,timeout:number|undefined,morph:InkMorph|undefined,done=false,lastMinute=-1,lastFinal=false,layoutW=0,layoutH=0
   const voiceSizes=new Map<string,{w:number;h:number}>()
   const finalLetters=Array.from(final.current?.querySelectorAll<HTMLElement>('.final-char')||[])
   const mount=performance.now(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches&&params.get('motion')!=='1'
-  const debugTimer=debug?window.setInterval(()=>{const d=host.current?.querySelector('canvas')?.dataset;if(diagnostics.current)diagnostics.current.textContent=revision+' · '+(reduced?'motion reduced':'motion on')+' · '+(d?.drawHz??'–')+' draws/s · '+(d?.pixelScale??'–')+'×'},500):undefined
+  const debugTimer=debug?window.setInterval(()=>{const d=host.current?.querySelector('canvas')?.dataset;if(diagnostics.current)diagnostics.current.textContent=revision+' · '+('motion '+(d?.motion??(reduced?'reduced':'on')))+' · '+(d?.drawHz??'–')+' draws/s · '+(d?.pixelScale??'–')+'×'},500):undefined
   const measure=()=>{if(done)engineRef.current?.setProgress(clamp(window.scrollY/Math.max(1,document.documentElement.scrollHeight-window.innerHeight)))}
   function paint(f:Frame){
    if(disposed||!stage.current)return
@@ -77,6 +78,7 @@ function App(){
    <div ref={host} className="city-stage" aria-hidden="true"/>
    <div className="voice-layer" aria-hidden="true">{cues.map(c=><div key={c.id} ref={el=>{if(el)voiceRefs.current.set(c.id,el);else voiceRefs.current.delete(c.id)}} className={'voice voice-'+c.kind}>{c.text}</div>)}</div>
    <div ref={final} className="finale" aria-hidden="true"><div className="final-word" aria-label="ファイト！">{finalChars.map((c,i)=><span key={i} className="final-char" aria-hidden="true">{c}</span>)}</div></div>
+   {offerMotion&&<button className="ambient-opt-in" onClick={()=>{engineRef.current?.enableAmbient();setOfferMotion(false)}}>街を動かす</button>}
    <div className="clock-stamp" ref={clock} aria-hidden="true"><svg className="sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.4"/><path d="M10 1v2m0 14v2M1 10h2m14 0h2M3.6 3.6 5 5m10 10 1.4 1.4M16.4 3.6 15 5M5 15l-1.4 1.4"/></svg><svg className="moon" viewBox="0 0 20 20"><path d="M14.8 13.7A7 7 0 0 1 6.2 5.1 7.4 7.4 0 1 0 14.8 13.7Z"/></svg><time/></div>
    <button className="scroll-hint" ref={hint} onClick={scrollIntoStory} disabled>スクロール<span aria-hidden="true"/></button><div className="progress-line" ref={bar} aria-hidden="true"/>
    <canvas className="ink-morph" ref={ink} aria-hidden="true"/>

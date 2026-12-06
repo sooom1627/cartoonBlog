@@ -38,3 +38,5 @@ Performance: the static paving/canal/bridge is generated once at runtime and com
 ## Revision 4 — living streets
 
 Bystanders use local crossing routes with pauses and different walking speeds. The camera frames the critical speaker more closely, pulls back at the square, and contacts move toward the protagonist before cheering. On devices with sustained slow draw cadence, the canvas resolution steps down; append `?quality=high` to keep the normal resolution cap. `?debug=1` now exposes the R4 label, motion preference, draw cadence and pixel scale on screen. If reduced motion is enabled at system level, `?debug=1&motion=1` is an explicit preview override.
+
+For visitors who prefer reduced motion, the intro and smooth scroll remain reduced by default. The optional 街を動かす button explicitly enables the living town without changing the OS setting. Browser tests sample rendered coloured pixels near the tracked residents to verify visible—not merely simulated—motion.
