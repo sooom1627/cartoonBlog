@@ -1,32 +1,22 @@
-# React + TypeScript + Vite
+# cartoonBlog
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A single scroll-driven editorial cartoon experience.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+pnpm install
+pnpm dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+```sh
+pnpm build
+pnpm exec playwright install chromium
+pnpm exec playwright test
+```
+
+Append `?hour=1`, `?hour=7`, `?hour=13`, or `?hour=18` to test time-dependent light.
+
+The first working slice combines three original environments, independent animated actors and reactions, a bicycle, coffee steam, fountain, leaves, window light, scroll camera and typography. Architectural backgrounds are raster plates, pending individual building occlusion and further independent environmental motion. The ordinary article is initial HTML; React, PixiJS and GSAP own the experience. See [design](docs/PRODUCT.md), [storyboard](docs/STORYBOARD.md), [art direction](docs/ART_DIRECTION.md), [architecture](docs/ARCHITECTURE.md).
+
+The existing private mock is separate; no deployment is configured. Before public deployment, confirm rights to the article wording and set the absolute production OGP URL.
