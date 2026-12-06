@@ -8,7 +8,7 @@
 - The non-reduced-motion path has live secondary animation even when the visitor stops scrolling.
 
 ## Rendering and choreography
-World coordinates are projected isometrically. Buildings have independent footprints, faces, roof styles, windows, cutaway rooms and rooftop occupants. The renderer depth sorts these objects with street props and characters. Static architectural paths are cached per building rather than flattened into a background image. Cache quality increases at close scale; changing light invalidates the cache. The interactive camera follows a Catmull–Rom walking path and pulls back smoothly in the square. The opening ink simulation samples the exact city viewport and maps the title's ink to it.
+World coordinates are projected isometrically. Buildings have independent footprints, faces, roof styles, windows, cutaway rooms and rooftop occupants. The renderer depth sorts these objects with street props and characters. Static architectural paths are cached per building rather than flattened into a background image. Cache quality increases at close scale; changing light invalidates the cache. The interactive camera follows a Catmull–Rom walking path and pulls back smoothly in the square. The opening ink simulation uses GPU point sprites, with a Canvas fallback, and samples the exact city viewport and maps the title's ink to it.
 
 The protagonist changes gait and affect with scroll. Residents, window cutaways, plants, coffee steam, water, a tram, a cyclist, a musician, birds and a dog have independent procedural animation. Doubt and encouragement are anchored to actual resident world positions. The final word rises out of a series of crowd responses.
 

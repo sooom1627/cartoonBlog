@@ -310,32 +310,41 @@ export class CityEngine{
  private intro=0;private progress=0;private target=0;private time=0;private last=0;private width=1;private height=1;private dpr=1;private hour=localHour();private clockSample=0
  private center:V=[0,0];private zoom=1;private offset:V=[0,0];private p:Palette=palette(this.hour)
  private buildingCache=new Map<number,{canvas:HTMLCanvasElement;left:number;top:number;width:number;height:number;quality:number}>()
+ private treeCache=new Map<number,HTMLCanvasElement>()
  private host:HTMLElement;private paint:(f:Frame)=>void;private reduced:boolean
  constructor(host:HTMLElement,paint:(f:Frame)=>void,reduced:boolean){this.host=host;this.paint=paint;this.reduced=reduced;this.ctx=this.canvas.getContext('2d',{alpha:false})!;if(!this.ctx)throw new Error('Canvas 2D is unavailable')}
  async init(){this.host.appendChild(this.canvas);this.canvas.setAttribute('aria-hidden','true');this.canvas.dataset.renderer='live-vector';this.observer=new ResizeObserver(()=>{this.resize();this.render()});this.observer.observe(this.host);this.resize();this.render();this.raf=requestAnimationFrame(this.tick)}
- setIntro(v:number){this.intro=clamp(v)}
- setProgress(v:number){this.target=clamp(v)}
+ setIntro(v:number){this.intro=clamp(v);if(this.intro>=1&&this.reduced)this.render()}
+ setProgress(v:number){this.target=clamp(v);if(this.reduced&&this.progress!==this.target){this.progress=this.target;this.render()}}
  capture(){this.render();return this.canvas}
  private resize(){this.width=Math.max(1,this.host.clientWidth);this.height=Math.max(1,this.host.clientHeight);this.dpr=Math.min(devicePixelRatio||1,1.7);this.canvas.width=Math.round(this.width*this.dpr);this.canvas.height=Math.round(this.height*this.dpr);this.canvas.style.width=this.width+'px';this.canvas.style.height=this.height+'px'}
- private tick=(now:number)=>{if(this.destroyed)return;const dt=this.last?Math.min(.06,(now-this.last)/1000):0;this.last=now;if(this.intro<.97){this.raf=requestAnimationFrame(this.tick);return}if(!this.reduced)this.time+=dt
- const old=this.progress;this.progress=this.reduced?this.target:lerp(old,this.target,1-Math.exp(-Math.max(dt,.015)*9));if(Math.abs(this.target-this.progress)<.00015)this.progress=this.target
- if(now-this.clockSample>2000){const hour=localHour();if(hour!==this.hour){this.hour=hour;this.p=palette(this.hour);this.buildingCache.clear()}this.clockSample=now}
+ private tick=(now:number)=>{if(this.destroyed)return;const elapsed=this.last?Math.min(.5,(now-this.last)/1000):0,dt=Math.min(.06,elapsed);this.last=now;if(this.intro<.97){this.raf=requestAnimationFrame(this.tick);return}if(!this.reduced)this.time+=dt
+ const old=this.progress;this.progress=this.reduced?this.target:lerp(old,this.target,1-Math.exp(-Math.max(elapsed,.015)*11));if(Math.abs(this.target-this.progress)<.00015)this.progress=this.target
+ let lightChanged=false;if(now-this.clockSample>2000){const hour=localHour();if(hour!==this.hour){this.hour=hour;this.p=palette(this.hour);this.buildingCache.clear();this.treeCache.clear();lightChanged=true}this.clockSample=now}
+ if(this.reduced&&!lightChanged){this.raf=requestAnimationFrame(this.tick);return}
  this.render(Math.min(1,Math.abs(this.progress-old)*820));this.raf=requestAnimationFrame(this.tick)}
  private worldToScreen(x:number,y:number,z=0):V{const a=iso(x,y,z);return[a[0]*this.zoom+this.offset[0],a[1]*this.zoom+this.offset[1]]}
  private visible(x:number,y:number,r=160){const [px,py]=this.worldToScreen(x,y);return px>-r*this.zoom&&px<this.width+r*this.zoom&&py>-r*this.zoom&&py<this.height+r*this.zoom}
  private camera(v:number,hero:Point){
   const mobile=this.width/this.height<.85,base=mobile?Math.max(.67,this.width/570):Math.max(.72,Math.min(this.width/1220,this.height/790))
   const approach=smooth(0,.17,v),open=smooth(.49,.67,v),ending=smooth(.76,1,v)
-  const overall=iso(-45,18,62),follow=iso(hero.x+lerp(55,112,open),hero.y-lerp(24,3,open),lerp(43,64,open)),plaza=iso(235,44,65)
+  const corner=mobile?smooth(.40,.46,v)*(1-smooth(.54,.60,v)):0
+  const overall=iso(-45,18,62),follow=iso(hero.x+lerp(55,112,open)-75*corner,hero.y-lerp(24,3,open)+48*corner,lerp(43,64,open)),plaza=iso(235,44,65)
   const followX=lerp(follow[0],plaza[0],ending*.96),followY=lerp(follow[1],plaza[1],ending*.96)
   this.center=[lerp(overall[0],followX,approach),lerp(overall[1],followY,approach)]
-  this.zoom=base*lerp(mobile?.69:.65,lerp(mobile?1.42:1.48,mobile?.98:1.02,open),approach)*(1-ending*.09)
+  this.zoom=base*lerp(mobile?.75:.73,lerp(mobile?1.42:1.48,mobile?.98:1.02,open),approach)*(1-ending*.09)
   this.offset=[this.width*.5-this.center[0]*this.zoom,this.height*(.47+approach*.07)-this.center[1]*this.zoom]
+ }
+ private livingTree(c:CanvasRenderingContext2D,tr:{x:number;y:number;r:number;s:number},t:number){
+  // Keep the crown vector tile separate; it rocks in wind around its rooted trunk.
+  let tile=this.treeCache.get(tr.s)
+  if(!tile){const q=1.75;tile=document.createElement('canvas');tile.width=Math.ceil(152*q);tile.height=Math.ceil(148*q);const tc=tile.getContext('2d')!;tc.setTransform(q,0,0,q,76*q,126*q);tree(tc,0,0,this.p,0,tr.s);this.treeCache.set(tr.s,tile)}
+  const [px,py]=iso(tr.x,tr.y);c.save();c.translate(px,py);c.scale(tr.r,tr.r);c.rotate(Math.sin(t*.6+tr.s)*.018);c.drawImage(tile,-76,-126,152,148);c.restore()
  }
  private architecture(c:CanvasRenderingContext2D,b:Building,t:number){
   // Cache each building's static vector paths separately at the current pixel density.
   // The world never becomes a single flattened plate; inhabitants, awnings and roofs remain live.
-  const p=this.p,quality=this.zoom*this.dpr>1.23?2:1.25
+  const p=this.p,quality=Math.min(2,Math.max(1.55,this.dpr*1.12))
   let tile=this.buildingCache.get(b.seed)
   if(!tile||tile.quality<quality){
    const {x,y,w,d,h}=b,points=[iso(x,y),iso(x+w+36,y+15),iso(x+w+36,y+d+36),iso(x,y+d+30),iso(x,y,h+120),iso(x+w,y,h+120),iso(x+w,y+d,h+120),iso(x,y+d,h+120)]
@@ -390,7 +399,7 @@ export class CityEngine{
   const items:Entity[]=[]
   const add=(x:number,y:number,r:number,draw:()=>void,depth=x+y)=>{if(this.visible(x,y,r))items.push({depth,draw})}
   for(const b of buildings)add(b.x+b.w/2,b.y+b.d/2,Math.max(b.h+90,250),()=>this.architecture(c,b,t),b.x+b.y+b.w+b.d)
-  for(const tr of trees)add(tr.x,tr.y,100,()=>tree(c,tr.x,tr.y,p,t,tr.s,tr.r))
+  for(const tr of trees)add(tr.x,tr.y,100,()=>this.livingTree(c,tr,t))
   for(let i=0;i<13;i++){const x=-1020+i*79,y=i%2===0?-62:65;add(x,y,90,()=>lamp(c,x,y,p,t,i,this.hour))}
   for(let i=0;i<7;i++){const a=i*TAU/7,x=241+Math.cos(a)*245,y=6+Math.sin(a)*209;add(x,y,85,()=>lamp(c,x,y,p,t,30+i,this.hour))}
   for(let i=0;i<11;i++){const x=-944+i*89,y=i%2?-76:79;add(x,y,55,()=>potted(c,x,y,p,i,t))}
@@ -416,7 +425,7 @@ export class CityEngine{
   for(let i=0;i<9;i++){const f=(t*.036+i/9)%1,x=-880+f*1520,y=-350+hash(i+22)*530,z=220+hash(i+62)*55,[px,py]=iso(x,y,z),flap=3+Math.sin(t*6+i)*2;c.beginPath();c.moveTo(px-8,py-flap);c.quadraticCurveTo(px-3,py-flap-1,px,py);c.quadraticCurveTo(px+4,py-flap-1,px+8,py-flap);c.strokeStyle=p.ink;c.lineWidth=1.5;c.stroke()}
   for(let i=0;i<18;i++){const f=(t*.08+hash(i))%1,tr=trees[i*3%trees.length],a=iso(tr.x+Math.sin(f*5+i)*20+f*29,tr.y+f*2,70*tr.r*(1-f));c.globalAlpha=Math.sin(f*Math.PI)*.65;oval(c,a[0],a[1],2.7,1.4,p.paper,p.ink,.9);c.globalAlpha=1}
   // All DOM callouts track actual world positions, not screen percentages.
-  const voices=cues.map(cue=>{const [x,y]=this.worldToScreen(cue.at.x,cue.at.y,66),a=smooth(cue.start,cue.start+.027,v)*(1-smooth(cue.end-.03,cue.end,v))*smooth(.65,1,this.intro);return{cue,x:clamp(x,this.width*.11,this.width*.89),y:clamp(y,75,this.height*.78),alpha:a}})
+  const voices=cues.map(cue=>{const [x,y]=this.worldToScreen(cue.at.x,cue.at.y,66),a=smooth(cue.start,cue.start+.027,v)*(1-smooth(cue.end-.03,cue.end,v))*smooth(.65,1,this.intro);const visible=smooth(-35,20,x)*(1-smooth(this.width-20,this.width+35,x));return{cue,x,y,alpha:a*visible}})
   this.paint({intro:this.intro,progress:v,hour:this.hour,final:smooth(.92,.995,v),voices})
  }
  destroy(){this.destroyed=true;cancelAnimationFrame(this.raf);this.observer?.disconnect();this.canvas.remove()}
