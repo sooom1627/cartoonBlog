@@ -37,7 +37,7 @@ function App(){
   }
   async function begin(e:CityEngine){
    if(disposed||!article.current||!ink.current)return
-   const complete=()=>{if(disposed)return;e.setIntro(1);article.current!.style.display='none';ink.current!.style.display='none';done=true;stage.current?.setAttribute('data-ready','true');measure()}
+   const complete=()=>{if(disposed)return;done=true;e.setIntro(1);article.current!.style.display='none';ink.current!.style.display='none';stage.current?.setAttribute('data-ready','true');measure()}
    // Give the ordinary article title its own beat. The city is already rendered underneath.
    await Promise.race([document.fonts.ready,new Promise<void>(resolve=>setTimeout(resolve,650))])
    if(disposed)return

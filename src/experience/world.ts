@@ -109,7 +109,42 @@ function roofArt(c:CanvasRenderingContext2D,b:Building,p:Palette){
   polygon(c,[iso(xx-2,yy-2,zz+25),iso(xx+15,yy-2,zz+25),iso(xx+15,yy+15,zz+25),iso(xx-2,yy+15,zz+25)],p.roof,p.ink,1.3)
  }
 }
-const roomIds=new Set([2,3,5,20,22,23,24,27,9,12])
+const curvedIds=new Set([22,23,9])
+function drawCurved(c:CanvasRenderingContext2D,b:Building,p:Palette){
+ const {x,y,w,d,h}=b,r=Math.min(w,d)*.44,cx=x+w-r,cy=y+d-r,v:Point[]=[]
+ const append=(a:Point,b:Point,n:number)=>{for(let i=0;i<n;i++)v.push({x:lerp(a.x,b.x,i/n),y:lerp(a.y,b.y,i/n)})}
+ append({x:x+w,y},{x:x+w,y:cy},Math.max(3,Math.round((d-r)/24)))
+ for(let i=0;i<10;i++){const a=i*Math.PI/20;v.push({x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r})}
+ append({x:cx,y:y+d},{x,y:y+d},Math.max(3,Math.round((w-r)/25)));v.push({x,y:y+d})
+ const panel=(a:Point,b:Point,z:number,hh:number,fill:string,stroke=p.ink,sw=1.35)=>polygon(c,[iso(a.x,a.y,z),iso(b.x,b.y,z),iso(b.x,b.y,z+hh),iso(a.x,a.y,z+hh)],fill,stroke,sw)
+ const outward=(pt:Point,dist:number)=>{const dx=Math.max(0,pt.x-cx),dy=Math.max(0,pt.y-cy),n=Math.max(1,Math.hypot(dx,dy));return{x:pt.x+dx/n*dist,y:pt.y+dy/n*dist}}
+ const floors=Math.max(2,Math.floor(h/48)),roof=[{x,y},...v,{x,y:y+d}]
+ polygon(c,[...roof.map(q=>iso(q.x+15,q.y+16)),...roof.slice().reverse().map(q=>iso(q.x,q.y))],p.shadow,'')
+ for(let i=0;i<v.length-1;i++){
+  const a=v[i],b=v[i+1],shade=i<v.length*.34?p.side:p.wall
+  panel(a,b,0,h,shade,p.ink,1.35)
+  for(let f=0;f<floors;f++){const fh=(h-11)/floors,z=7+f*fh,wa={x:lerp(a.x,b.x,.1),y:lerp(a.y,b.y,.1)},wb={x:lerp(a.x,b.x,.9),y:lerp(a.y,b.y,.9)};panel(wa,wb,z+2,fh*.65,f===0||i%5===0?p.window:p.paper,p.ink,.8);path(c,[iso(wa.x,wa.y,z+fh*.37),iso(wb.x,wb.y,z+fh*.37)],p.ink,.85)
+   if(i%4===0){const pt=iso(lerp(wa.x,wb.x,.5),lerp(wa.y,wb.y,.5),z+fh*.27);oval(c,pt[0],pt[1],2.5,3.5,p.ink);path(c,[[pt[0]-3,pt[1]+8],[pt[0],pt[1]+4],[pt[0]+3,pt[1]+8]],p.ink,1.6)}
+  }
+  const aa=outward(a,13),bb=outward(b,13)
+  polygon(c,[iso(a.x,a.y,43),iso(b.x,b.y,43),iso(bb.x,bb.y,37),iso(aa.x,aa.y,37)],i%3===0?p.paper:p.blue,p.ink,1.25)
+  path(c,[iso(aa.x,aa.y,37),iso(bb.x,bb.y,37)],p.ink,2.1)
+  if(floors>2){const z=h-47;polygon(c,[iso(a.x,a.y,z),iso(b.x,b.y,z),iso(bb.x,bb.y,z),iso(aa.x,aa.y,z)],p.roof,p.ink,1);path(c,[iso(aa.x,aa.y,z),iso(aa.x,aa.y,z+12),iso(bb.x,bb.y,z+12),iso(bb.x,bb.y,z)],p.ink,1.15)}
+ }
+ polygon(c,roof.map(q=>iso(q.x,q.y,h+3)),p.roof,p.ink,2.3)
+ const inner=roof.map(q=>({x:lerp(q.x,x+w*.5,.13),y:lerp(q.y,y+d*.5,.13)}));polygon(c,inner.map(q=>iso(q.x,q.y,h+4)),p.stone,p.ink,1.35)
+ path(c,v.map(q=>iso(q.x,q.y,h+7)),p.ink,2.2)
+ // A continuous wrapping façade, not a rectangular building with a curved image applied.
+}
+function hallFront(c:CanvasRenderingContext2D,b:Building,p:Palette){
+ const f='front',w=b.w,h=b.h
+ face(c,b,f,0,0,w,h,p.wall,p.ink,2)
+ for(let i=0;i<3;i++){const u=13+i*(w-26)/3,ww=(w-26)/3-7;arched(c,b,f,u,4,ww,65,p.window,p.ink,2);path(c,[inFace(b,f,u+ww*.5,4),inFace(b,f,u+ww*.5,53)],p.ink,1.4);for(let j=0;j<2;j++)arched(c,b,f,u+ww*.12,91+j*43,ww*.76,31,p.paper,p.ink,1.55)}
+ for(let i=0;i<=3;i++){const u=6+i*(w-12)/3;face(c,b,f,u,0,5,h-10,p.roof,p.ink,1.4);path(c,[inFace(b,f,u-3,6),inFace(b,f,u+8,6)],p.ink,2.1);path(c,[inFace(b,f,u-3,h-16),inFace(b,f,u+8,h-16)],p.ink,2.1)}
+ for(const z of [72,82,h-13])path(c,[inFace(b,f,0,z),inFace(b,f,w,z)],p.ink,2.1)
+ for(let i=0;i<4;i++){const a=iso(b.x-1,b.y+b.d+7+i*5,8-i*2),q=iso(b.x+w+1,b.y+b.d+7+i*5,8-i*2);path(c,[a,q],p.muted,1.4)}
+}
+const roomIds=new Set([2,3,5,20,24,27,12])
 function cutaway(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number){
  if(!roomIds.has(b.seed))return
  const f='front',u=10,w=b.w-20,z=49,h=Math.min(65,b.h-57)
@@ -157,6 +192,7 @@ function roofLife(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number){
 }
 function drawBuilding(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number,lod:number){
  const {x,y,w,d,h}=b
+ if(curvedIds.has(b.seed)){drawCurved(c,b,p);return}
  // Ground shadow, wall and roof. The near wall can never hide the entire street.
  polygon(c,[iso(x+9,y+13),iso(x+w+28,y+15),iso(x+w+36,y+d+30),iso(x+4,y+d+22)],p.shadow,'')
  polygon(c,[iso(x,y+d),iso(x+w,y+d),iso(x+w,y+d,h),iso(x,y+d,h)],p.wall,p.ink,2.5)
@@ -164,6 +200,7 @@ function drawBuilding(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number,l
  // Roof geometry first, then architectural elevations so windows stay crisp.
  roofArt(c,b,p)
  for(const f of ['front','side'] as Face[]){
+  if(b.seed===21&&f==='front'){hallFront(c,b,p);continue}
   const len=f==='front'?w:d,levels=Math.max(2,Math.floor(h/(b.style===0?49:b.style===2?44:40))),count=Math.max(2,Math.floor(len/(b.style===0?47:b.style===2?38:32))),cell=len/count
   for(let j=1;j<levels;j++){
    const z=j*(h-12)/levels+9
@@ -309,6 +346,7 @@ export class CityEngine{
  private raf=0;private observer?:ResizeObserver;private destroyed=false
  private intro=0;private progress=0;private target=0;private time=0;private last=0;private width=1;private height=1;private dpr=1;private hour=localHour();private clockSample=0
  private center:V=[0,0];private zoom=1;private offset:V=[0,0];private p:Palette=palette(this.hour)
+ private lastRender=0;private renderCost=14;private paintedProgress=0
  private buildingCache=new Map<number,{canvas:HTMLCanvasElement;left:number;top:number;width:number;height:number;quality:number}>()
  private treeCache=new Map<number,HTMLCanvasElement>()
  private host:HTMLElement;private paint:(f:Frame)=>void;private reduced:boolean
@@ -322,7 +360,11 @@ export class CityEngine{
  const old=this.progress;this.progress=this.reduced?this.target:lerp(old,this.target,1-Math.exp(-Math.max(elapsed,.015)*11));if(Math.abs(this.target-this.progress)<.00015)this.progress=this.target
  let lightChanged=false;if(now-this.clockSample>2000){const hour=localHour();if(hour!==this.hour){this.hour=hour;this.p=palette(this.hour);this.buildingCache.clear();this.treeCache.clear();lightChanged=true}this.clockSample=now}
  if(this.reduced&&!lightChanged){this.raf=requestAnimationFrame(this.tick);return}
- this.render(Math.min(1,Math.abs(this.progress-old)*820));this.raf=requestAnimationFrame(this.tick)}
+ // Adapt the idle and travelling frame budget to real render cost. Input and wall-clock motion
+ // keep advancing independently, even when the browser cannot present all frames.
+ const moving=Math.abs(this.target-this.progress)>.0002,frameBudget=Math.max(moving?15:27,Math.min(55,this.renderCost*1.35))
+ if(now-this.lastRender>=frameBudget||lightChanged){const start=performance.now();this.render(Math.min(1,Math.abs(this.progress-this.paintedProgress)*820));this.renderCost=lerp(this.renderCost,performance.now()-start,.17);this.lastRender=now;this.paintedProgress=this.progress}
+ this.raf=requestAnimationFrame(this.tick)}
  private worldToScreen(x:number,y:number,z=0):V{const a=iso(x,y,z);return[a[0]*this.zoom+this.offset[0],a[1]*this.zoom+this.offset[1]]}
  private visible(x:number,y:number,r=160){const [px,py]=this.worldToScreen(x,y);return px>-r*this.zoom&&px<this.width+r*this.zoom&&py>-r*this.zoom&&py<this.height+r*this.zoom}
  private camera(v:number,hero:Point){
@@ -356,7 +398,7 @@ export class CityEngine{
   c.drawImage(tile.canvas,tile.left,tile.top,tile.width,tile.height)
   // Front-room inhabitants, rooftop gardens and the clock tower are part of the live geometry.
   roofLife(c,b,p,t);cutaway(c,b,p,t)
-  if(b.shop&&this.zoom>.73&&b.seed%2===0){
+  if(b.shop&&this.zoom>.73&&b.seed%2===0&&!curvedIds.has(b.seed)){
    const count=Math.max(2,Math.floor(b.w/(b.style===0?47:b.style===2?38:32))),n=Math.max(2,count-1),cw=b.w/n,u=cw+5
    // Keep the motion inside the shop's actual window rather than drawing over its awning.
    const [px,py]=inFace(b,'front',u+(cw-10)*.52,11)
@@ -369,6 +411,7 @@ export class CityEngine{
   for(const y of [-720,-320,303,465,635]){rect(c,-1170,y-26,2230,52,p,p.stone);for(const dy of [-26,26])path(c,[iso(-1170,y+dy),iso(1060,y+dy)],p.muted,1.2)}
   for(const x of [-1002,-58,704,971]){rect(c,x-27,-900,54,1860,p,p.stone);for(const dx of [-27,27])path(c,[iso(x+dx,-900),iso(x+dx,960)],p.muted,1)}
   rect(c,-1100,-70,1025,140,p,p.stone,0,p.ink)
+  polygon(c,[iso(-1100,-70),iso(-78,-70),iso(-78,-39),iso(-240,-15),iso(-710,25),iso(-1100,35)],p.shadow,'')
   for(let x=-1090;x<-70;x+=39){for(let y=-70;y<70;y+=23){const a=x+((Math.floor((y+70)/23)%2)*19);path(c,[iso(a,y),iso(a,y+23)],p.muted,.65)}}
   for(let y=-47;y<70;y+=23)path(c,[iso(-1100,y),iso(-75,y)],p.muted,.65)
   for(const y of [-77,77])path(c,[iso(-1090,y),iso(-73,y)],p.ink,1.8)
@@ -376,6 +419,7 @@ export class CityEngine{
   // Square with engraved diamond paving; visible around the fountain.
   for(let x=-82;x<508;x+=53)path(c,[iso(x,-232),iso(x,255)],p.muted,.72)
   for(let y=-232;y<255;y+=39)path(c,[iso(-82,y),iso(508,y)],p.muted,.72)
+  for(const [x,y,ww,dd] of [[-38,-230,96,39],[356,-230,93,37],[431,175,68,64],[1,189,75,57]]){rect(c,x,y,ww,dd,p,p.ground,0,p.ink);for(let i=0;i<8;i++){const q=iso(x+9+hash(x+y+i)*Math.max(1,ww-18),y+7+hash(x-y+i)*Math.max(1,dd-14));oval(c,q[0],q[1],3,2,i%5===0?p.yellow:p.paper,p.ink,.7)}}
   const [cx,cy]=iso(250,3)
   for(const r of [132,143,158])oval(c,cx,cy,r*1.225,r*.65,'',p.muted,.85)
   // A canal and stone bridge, both in the same map.

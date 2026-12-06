@@ -104,13 +104,14 @@ export class InkMorph{
   const ink=[32,33,34],colors=[[32,33,34],[62,112,184],[231,189,57],[116,117,116]].map(rgb=>'rgb('+rgb.map((v,i)=>Math.round(lerp(ink[i],v,smooth(.39,.83,k)))).join(',')+')')
   c.globalAlpha=appear
   for(let color=0;color<4;color++){
-   c.fillStyle=colors[color]
+   c.fillStyle=colors[color];c.beginPath()
    for(const p of this.groups[color]){
     const t=smooth(p.delay*.7,.9+p.delay*.45,k),arch=Math.sin(t*Math.PI),f=arch*arch
     const x=lerp(p.sx,p.x,t)+Math.sin(p.phase+t*4.5)*p.curve*.38*f,y=lerp(p.sy,p.y,t)+p.curve*f+Math.sin(p.phase+t*5)*26*f
     const r=lerp(r0,sizeEnd,form)*lerp(.75,1.05,p.weight)
-    c.fillRect(x-r*.5,y-r*.5,r*(1+arch*.9),r)
+    c.rect(x-r*.5,y-r*.5,r*(1+arch*.9),r)
    }
+   c.fill()
   }
   // A sparse set of tapered strokes follows the same motion as the dots, like ink dragged over paper.
   const trail=Math.sin(smooth(.14,.83,k)*Math.PI)
