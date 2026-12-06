@@ -21,3 +21,7 @@ Run `pnpm build` and `pnpm exec playwright test`. The visual checkpoint artifact
 - Small pauses and changes in posture accompany the criticism. A single quiet `ファイト。` appears at the street's opening; a second greeting and the approaching crowd develop the response naturally before the final word.
 - Static ground and architectural details are rasterized from their vector definitions once, not repainted on every frame. Live residents use small vector-generated pose tiles rather than external artwork; world position, occlusion and camera remain continuously evaluated.
 - Automated checks verify independent ambient movement at fixed scroll progress, the quiet greeting and the final response, desktop/mobile, and reduced motion. Optional review captures remain separated from runtime checks.
+
+## Revision 4 — composition and visible motion
+
+The street now has local pedestrian crossing loops with staggered dwell times; the camera frames the speakers and uses a much closer alley composition before opening up. Greeters walk visibly toward the protagonist and then animate their arms. The first greeting changes the hero's facing and posture. The debug overlay identifies the running revision and motion preference; it also reports adaptive backing-surface scale and measured draw cadence.

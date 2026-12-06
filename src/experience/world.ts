@@ -1,4 +1,4 @@
-import {clamp,lerp,smooth,heroPath,heroTravel,route,crowd,doubts,cues,witness,returningFriend,greetingPose,localHour,lightAt} from './story'
+import {clamp,lerp,smooth,heroPath,heroTravel,route,crowd,doubts,cues,witness,returningFriend,greetingPose,walkCircuit,alleyLoops,plazaLoops,localHour,lightAt} from './story'
 import type {Point,Cue} from './story'
 
 /* Every visible line is drawn here, in one persistent, animated world.
@@ -243,12 +243,12 @@ function drawBuilding(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number,l
 }
 function drawMiniPerson(c:CanvasRenderingContext2D,p:Palette,seed:number,t:number,walk:number,color:string,dir=1,cheer=0,mood=1,gesture=0){
  const cloth=color==='blue'?p.blue:color==='yellow'?p.yellow:p.paper,coat=seed%6===3,skirt=seed%7===2
- const phase=t*7.5+seed*1.83,stride=Math.sin(phase)*walk,bob=Math.abs(Math.sin(phase))*walk*2+Math.sin(t*1.7+seed*.61)*.25
- c.save();c.scale(dir,1);c.translate(0,-bob);c.lineCap='round';c.lineJoin='round'
+ const phase=t*7.5+seed*1.83,stride=Math.sin(phase)*walk,bob=Math.abs(Math.sin(phase))*walk*2+Math.sin(t*1.7+seed*.61)*.35+Math.max(0,Math.sin(t*4.5+seed))*cheer*2.5
+ c.save();c.scale(dir,1);c.translate(0,-bob);if(seed===4)c.rotate(-.095*(1-mood));c.lineCap='round';c.lineJoin='round'
  // The outline follows articulated limbs instead of sliding the body as a single sticker.
  const leg=(side:number)=>{const z=side*stride,hip=side*5,knee=hip+z*7,foot=hip+z*12;path(c,[[hip,-22],[knee,-11],[foot,-.5]],p.ink,5.3);path(c,[[foot-1,-.5],[foot+5,-.2]],p.ink,5)}
  leg(-1);leg(1);if(skirt)polygon(c,[[-7,-27],[8,-27],[12,-12],[-12,-12]],p.roof,p.ink,1.6)
- const arm=(side:number)=>{const swing=side*stride,shoulder=side*8,up=side===1?Math.max(cheer,gesture*.49):Math.max(cheer*.31,gesture*.17),ex=shoulder+side*(5+up*5),ey=-27+Math.abs(swing)*3-up*19+gesture*Math.sin(t*2.25+seed)*2,hx=ex+side*(3+up*4+gesture*4),hy=ey+5-up*13+swing*5;path(c,[[shoulder,-36],[ex,ey],[hx,hy]],p.ink,6.8);path(c,[[shoulder,-36],[ex,ey],[hx,hy]],cloth,3.7);oval(c,hx,hy,2.65,2.8,p.paper,p.ink,1.2)}
+ const arm=(side:number)=>{const swing=side*stride,shoulder=side*8,up=side===1?Math.max(cheer,gesture*.49):Math.max(cheer*(seed%3===0?.85:.31),gesture*.17),ex=shoulder+side*(5+up*5),ey=-27+Math.abs(swing)*3-up*19+gesture*Math.sin(t*2.25+seed)*2,hx=ex+side*(3+up*4+gesture*4),hy=ey+5-up*13+swing*5;path(c,[[shoulder,-36],[ex,ey],[hx,hy]],p.ink,6.8);path(c,[[shoulder,-36],[ex,ey],[hx,hy]],cloth,3.7);oval(c,hx,hy,2.65,2.8,p.paper,p.ink,1.2)}
  arm(-1)
  c.beginPath();c.moveTo(-7,-39);c.quadraticCurveTo(-11,-37,-10,-27);c.lineTo(coat?-12:-8,coat?-13:-20);c.quadraticCurveTo(0,coat?-11:-17,coat?12:9,coat?-13:-20);c.lineTo(11,-33);c.quadraticCurveTo(10,-40,4,-40);c.closePath();c.fillStyle=cloth;c.fill();c.strokeStyle=p.ink;c.lineWidth=1.65;c.stroke()
  if(seed%4===0){path(c,[[-8,-39],[5,-21]],p.ink,1.6);polygon(c,[[5,-32],[15,-31],[15,-20],[5,-21]],p.yellow,p.ink,1.5)}
@@ -392,18 +392,19 @@ export class CityEngine{
  private buildingCache=new Map<number,{canvas:HTMLCanvasElement;left:number;top:number;width:number;height:number;quality:number}>()
  private treeCache=new Map<number,HTMLCanvasElement>()
  private groundTile?:{canvas:HTMLCanvasElement;q:number}
+ private qualityScale=1;private slowFrames=0;private lastScaleChange=0;private adaptive=new URLSearchParams(location.search).get('quality')!=='high'
  private debug=new URLSearchParams(location.search).has('debug')
  private previousVoiceProgress=-1;private previousVoiceIntro=-1;private previousVoiceHour=-1;private previousVoiceWidth=0
  private host:HTMLElement;private paint:(f:Frame)=>void;private reduced:boolean
  constructor(host:HTMLElement,paint:(f:Frame)=>void,reduced:boolean){this.host=host;this.paint=paint;this.reduced=reduced;this.ctx=this.canvas.getContext('2d',{alpha:false})!;if(!this.ctx)throw new Error('Canvas 2D is unavailable')}
- async init(){this.host.appendChild(this.canvas);this.canvas.setAttribute('aria-hidden','true');this.canvas.dataset.renderer='live-vector';this.observer=new ResizeObserver(()=>{if(this.resize())this.render()});this.observer.observe(this.host);this.resize();this.render();this.raf=requestAnimationFrame(this.tick)}
+ async init(){this.host.appendChild(this.canvas);this.canvas.setAttribute('aria-hidden','true');this.canvas.dataset.renderer='live-vector';this.canvas.dataset.revision='r4';this.observer=new ResizeObserver(()=>{if(this.resize())this.render()});this.observer.observe(this.host);this.resize();this.render();this.raf=requestAnimationFrame(this.tick)}
  setIntro(v:number){this.intro=clamp(v);if(this.intro>=1&&this.reduced)this.render()}
  setProgress(v:number){this.target=clamp(v);if(this.reduced&&this.progress!==this.target){this.progress=this.target;this.render()}}
  capture(){return this.canvas}
  private resize(){
   const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight),mobile=w/h<.85
   // Constrain high-DPI raster work, rather than reducing the number of living details.
-  const dpr=Math.max(.85,Math.min(devicePixelRatio||1,mobile?1.4:1.55,Math.sqrt((mobile?1.05e6:2.25e6)/(w*h))))
+  const dpr=Math.max(.72,Math.min(devicePixelRatio||1,mobile?1.4:1.55,Math.sqrt((mobile?1.05e6:2.25e6)/(w*h)))*this.qualityScale)
   if(this.width===w&&this.height===h&&this.dpr===dpr&&this.canvas.width===Math.round(w*dpr))return false
   if((this.width/this.height<.85)!==mobile)this.groundTile=undefined
   this.width=w;this.height=h;this.dpr=dpr;this.canvas.width=Math.round(w*dpr);this.canvas.height=Math.round(h*dpr)
@@ -425,6 +426,11 @@ export class CityEngine{
   const moving=Math.abs(this.target-this.progress)>.0002||Math.abs(this.paintedProgress-this.progress)>.0002
   const frameBudget=Math.max(moving?0:31,Math.min(50,this.renderCost*1.15))
   if(now-this.lastRender>=frameBudget||lightChanged){
+   // Use end-to-end draw cadence, not just CPU command submission cost.
+   this.slowFrames=this.frameInterval>54?this.slowFrames+1:Math.max(0,this.slowFrames-2)
+   if(this.adaptive&&this.slowFrames>11&&this.qualityScale>.73&&this.dpr>.76&&now-this.lastScaleChange>1800){
+    this.qualityScale=Math.max(.72,this.qualityScale*.86);this.slowFrames=0;this.lastScaleChange=now;this.resize()
+   }
    const start=performance.now();this.render(Math.min(1,Math.abs(heroTravel(this.progress)-heroTravel(this.paintedProgress))*1300))
    this.renderCost=lerp(this.renderCost,performance.now()-start,.17);this.frameInterval=lerp(this.frameInterval,Math.min(250,Math.max(1,now-this.lastRender)),.15);this.lastRender=now;this.paintedProgress=this.progress
    if(this.debug){this.canvas.dataset.renderMs=this.renderCost.toFixed(2);this.canvas.dataset.drawHz=(1000/this.frameInterval).toFixed(1)}
@@ -435,13 +441,19 @@ export class CityEngine{
  private visible(x:number,y:number,r=160){const [px,py]=this.worldToScreen(x,y);return px>-r*this.zoom&&px<this.width+r*this.zoom&&py>-r*this.zoom&&py<this.height+r*this.zoom}
  private camera(v:number,hero:Point){
   const mobile=this.width/this.height<.85,base=mobile?Math.max(.67,this.width/570):Math.max(.72,Math.min(this.width/1220,this.height/790))
-  const approach=smooth(0,.17,v),open=smooth(.49,.67,v),ending=smooth(.76,1,v)
-  const tension=smooth(.13,.23,v)*(1-smooth(.465,.59,v))
-  const corner=mobile?smooth(.40,.46,v)*(1-smooth(.54,.60,v)):0
-  const overall=iso(-45,18,62),follow=iso(hero.x+lerp(55,112,open)-75*corner,hero.y-lerp(24,3,open)+48*corner,lerp(43,64,open)),plaza=iso(235,44,65)
-  const followX=lerp(follow[0],plaza[0],ending*.96),followY=lerp(follow[1],plaza[1],ending*.96)
-  this.center=[lerp(overall[0],followX,approach),lerp(overall[1],followY,approach)]
-  this.zoom=base*lerp(mobile?.75:.73,lerp(mobile?1.42:1.48,mobile?.98:1.02,open),approach)*(1-ending*.09)*(1+tension*.055)
+  const approach=smooth(0,.17,v),open=smooth(.49,.64,v),ending=smooth(.76,1,v)
+  const tension=smooth(.13,.24,v)*(1-smooth(.46,.57,v))
+  // The alley is a close conversational frame; then the lens opens into the very same square.
+  const overall=iso(-45,18,62),heroFocus=iso(hero.x+lerp(42,94,open),hero.y-lerp(18,0,open),lerp(52,72,open)),plaza=iso(235,44,70)
+  let sx=0,sy=0,weight=0
+  for(const cue of cues){
+   if(cue.kind==='cheer')continue
+   const a=smooth(cue.start-.025,cue.start+.02,v)*(1-smooth(cue.end-.035,cue.end+.015,v))
+   if(a>.001){const q=iso(cue.at.x,cue.at.y,42);sx+=q[0]*a;sy+=q[1]*a;weight+=a}
+  }
+  const blend=Math.min(.58,weight*(mobile?.58:.39)),focus=[lerp(heroFocus[0],weight?sx/weight:heroFocus[0],blend),lerp(heroFocus[1],weight?sy/weight:heroFocus[1],blend)]
+  this.center=[lerp(overall[0],lerp(focus[0],plaza[0],ending*.98),approach),lerp(overall[1],lerp(focus[1],plaza[1],ending*.98),approach)]
+  this.zoom=base*lerp(mobile?.75:.73,lerp(mobile?1.64:1.83,mobile?.97:1.06,open),approach)*(1-ending*.19)*(1+tension*.045)
   this.offset=[this.width*.5-this.center[0]*this.zoom,this.height*(.47+approach*.07)-this.center[1]*this.zoom]
  }
  private livingTree(c:CanvasRenderingContext2D,tr:{x:number;y:number;r:number;s:number},t:number){
@@ -478,10 +490,12 @@ export class CityEngine{
   for(const y of [-720,-320,303,465,635]){rect(c,-1170,y-26,2230,52,p,p.stone);for(const dy of [-26,26])path(c,[iso(-1170,y+dy),iso(1060,y+dy)],p.muted,1.2)}
   for(const x of [-1002,-58,704,971]){rect(c,x-27,-900,54,1860,p,p.stone);for(const dx of [-27,27])path(c,[iso(x+dx,-900),iso(x+dx,960)],p.muted,1)}
   rect(c,-1100,-70,1025,140,p,p.stone,0,p.ink)
-  polygon(c,[iso(-1100,-70),iso(-78,-70),iso(-78,-39),iso(-240,-15),iso(-710,25),iso(-1100,35)],p.shadow,'')
+  polygon(c,[iso(-1100,-70),iso(-78,-70),iso(-78,-44),iso(-235,12),iso(-560,30),iso(-1100,43)],p.shadow,'')
+  polygon(c,[iso(-1100,-70),iso(-105,-70),iso(-165,-24),iso(-1100,-2)],p.shadow,'')
   for(let x=-1090;x<-70;x+=39){for(let y=-70;y<70;y+=23){const a=x+((Math.floor((y+70)/23)%2)*19);path(c,[iso(a,y),iso(a,y+23)],p.muted,.65)}}
   for(let y=-47;y<70;y+=23)path(c,[iso(-1100,y),iso(-75,y)],p.muted,.65)
   for(const y of [-77,77])path(c,[iso(-1090,y),iso(-73,y)],p.ink,1.8)
+  for(const x of [-790,-525,-265,-105])for(let i=0;i<5;i++)rect(c,x-9,-39+i*17,19,9,p,p.paper,0,p.muted)
   rect(c,-82,-232,590,487,p,p.stone,0,p.ink)
   // Square with engraved diamond paving; visible around the fountain.
   for(let x=-82;x<508;x+=53)path(c,[iso(x,-232),iso(x,255)],p.muted,.72)
@@ -535,21 +549,17 @@ export class CityEngine{
   add(246,-24,120,()=>fountain(c,246,-24,p,t),222)
   add(116,-163,80,()=>musician(c,116,-163,p,t))
   const dogX=388+Math.sin(t*.045)*48,dogY=218+Math.cos(t*.045)*13;add(dogX,dogY,85,()=>{person(c,dogX-22,dogY+8,p,23,t,.45,'white',1,0,1,.89);dog(c,dogX+12,dogY-7,p,t)})
-  // Actual asynchronous residents: walk, pause at a window, turn, then continue.
-  // No one is phase-locked to a scroll position.
+  // Walkers cross the lane, stop beside a window, and turn along different sidewalks.
   let ambientSignature=''
   for(let i=0;i<16;i++){
-   const phase=(t*(.009+(i%3)*.002)+hash(i*27+6))%2,travel=phase<=1?phase:2-phase,backwards=phase>1
-   // Alternating short pauses at either end of the trip, with rounded acceleration.
-   const u=smooth(.02,.98,travel),x=-1040+u*1000,y=(i%2?-1:1)*(28+hash(i+2)*22)+Math.sin(t*.28+i)*2.3
-   const step=smooth(.02,.08,travel)*(1-smooth(.92,.98,travel))
-   if(this.debug&&this.visible(x,y,5))ambientSignature+=i+':'+x.toFixed(2)+','+y.toFixed(2)+';'
-   add(x,y,70,()=>person(c,x,y,p,60+i,t,step,i%4===0?'blue':i%5===0?'yellow':'white',backwards?-1:1,0,.8,.72+hash(i+64)*.13,(1-step)*.3))
+   const q=walkCircuit(alleyLoops[i%alleyLoops.length],t,23+hash(i+13)*13,i*3+7)
+   if(this.debug&&this.visible(q.x,q.y,5))ambientSignature+=i+':'+q.x.toFixed(2)+','+q.y.toFixed(2)+';'
+   add(q.x,q.y,70,()=>person(c,q.x,q.y,p,60+i,t,q.walk,i%4===0?'blue':i%5===0?'yellow':'white',q.dir,0,.85,.83+hash(i+64)*.12,(1-q.walk)*.4))
   }
   for(let i=0;i<8;i++){
-   const a=t*(.025+hash(i+861)*.015)+i*TAU/8,r=185+hash(i+7)*32,x=244+Math.cos(a)*r,y=18+Math.sin(a)*r*.85
-   if(this.debug&&this.visible(x,y,5))ambientSignature+='p'+i+':'+x.toFixed(2)+','+y.toFixed(2)+';'
-   add(x,y,80,()=>person(c,x,y,p,80+i,t,.69,i%3===0?'yellow':'white',Math.sin(a)+Math.cos(a)>0?-1:1,0,.9,.83))
+   const q=walkCircuit(plazaLoops[i%plazaLoops.length],t,23+hash(i+861)*14,i*4+32)
+   if(this.debug&&this.visible(q.x,q.y,5))ambientSignature+='p'+i+':'+q.x.toFixed(2)+','+q.y.toFixed(2)+';'
+   add(q.x,q.y,80,()=>person(c,q.x,q.y,p,80+i,t,q.walk,i%3===0?'yellow':'white',q.dir,0,.9,.93,(1-q.walk)*.45))
   }
   for(const [i,d] of doubts.entries()){
    const cue=cues[i],talk=smooth(cue.start,cue.start+.025,v)*(1-smooth(cue.end-.02,cue.end,v))
@@ -560,17 +570,18 @@ export class CityEngine{
   for(const [i,d] of greeters.entries()){
    const pos=greetingPose(d,v),response=smooth(d.at,d.at+.035,v)
    actorPositions.set(i===0?'witness':i===1?'friend':'c'+(i-2),pos)
-   const lift=response*(.74+.21*Math.sin(t*2.7+d.seed))
-   add(pos.x,pos.y,90,()=>person(c,pos.x,pos.y,p,d.seed+4000,t,.06*(1-response),d.color,d.x<240?1:-1,lift,.76+.24*response,i===0?1.05:.98,.18+.26*Math.max(0,Math.sin(t*.8+d.seed))))
+   const lift=response*(.66+.32*Math.sin(t*2.7+d.seed)),step=smooth(d.at-.075,d.at-.04,v)*(1-smooth(d.at+.065,d.at+.105,v))
+   const dir=(305-pos.x)-(95-pos.y)>0?1:-1
+   add(pos.x,pos.y,90,()=>person(c,pos.x,pos.y,p,d.seed+4000,t,walk*step,d.color,dir,Math.max(0,lift),.76+.24*response,i===0?1.16:1.05,.28+.30*Math.max(0,Math.sin(t*.8+d.seed))))
   }
-  if(this.debug){this.canvas.dataset.ambient=ambientSignature;this.canvas.dataset.hero=hero.x.toFixed(2)+','+hero.y.toFixed(2)}
+  if(this.debug){this.canvas.dataset.ambient=ambientSignature;this.canvas.dataset.hero=hero.x.toFixed(2)+','+hero.y.toFixed(2);this.canvas.dataset.greeters=[...actorPositions.values()].map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(';');this.canvas.dataset.zoom=this.zoom.toFixed(3)}
   const bikePhase=(t*.026+.22)%1,bx=-1050+bikePhase*920;add(bx,-28,80,()=>bicycle(c,bx,-28,p,t))
   const trX=-1150+((t*29+850)%2190);add(trX,450,135,()=>tram(c,trX,450,p,t))
-  add(hero.x,hero.y,100,()=>person(c,hero.x,hero.y,p,4,t,walk*(1-.38*smooth(.16,.3,v)*(1-smooth(.49,.57,v))),'blue',heroNext.x-heroNext.y>=hero.x-hero.y?1:-1,.25*smooth(.64,.76,v)*(1-smooth(.88,1,v)),lerp(.07,1,smooth(.52,.72,v)),1.15),hero.x+hero.y+.3)
+  add(hero.x,hero.y,100,()=>person(c,hero.x,hero.y,p,4,t,walk*(1-.38*smooth(.16,.3,v)*(1-smooth(.49,.57,v))),'blue',(v>.57&&v<.63)?-1:heroNext.x-heroNext.y>=hero.x-hero.y?1:-1,.54*smooth(.61,.70,v)*(1-smooth(.86,1,v)),lerp(.07,1,smooth(.52,.72,v)),1.15),hero.x+hero.y+.3)
   items.sort((a,b)=>a.depth-b.depth);for(const e of items)e.draw()
   // Fine living details above the geometry: birds, a few windblown petals and drawn movement lines.
-  for(let i=0;i<9;i++){const f=(t*.036+i/9)%1,x=-880+f*1520,y=-350+hash(i+22)*530,z=220+hash(i+62)*55,[px,py]=iso(x,y,z),flap=3+Math.sin(t*6+i)*2;c.beginPath();c.moveTo(px-8,py-flap);c.quadraticCurveTo(px-3,py-flap-1,px,py);c.quadraticCurveTo(px+4,py-flap-1,px+8,py-flap);c.strokeStyle=p.ink;c.lineWidth=1.5;c.stroke()}
-  for(let i=0;i<18;i++){const f=(t*.08+hash(i))%1,tr=trees[i*3%trees.length],a=iso(tr.x+Math.sin(f*5+i)*20+f*29,tr.y+f*2,70*tr.r*(1-f));c.globalAlpha=Math.sin(f*Math.PI)*.65;oval(c,a[0],a[1],2.7,1.4,p.paper,p.ink,.9);c.globalAlpha=1}
+  for(let i=0;i<9;i++){const f=(t*.036+i/9)%1,x=-880+f*1520,y=-350+hash(i+22)*530,z=220+hash(i+62)*55;if(!this.visible(x,y,300))continue;const [px,py]=iso(x,y,z),flap=3+Math.sin(t*6+i)*2;c.beginPath();c.moveTo(px-8,py-flap);c.quadraticCurveTo(px-3,py-flap-1,px,py);c.quadraticCurveTo(px+4,py-flap-1,px+8,py-flap);c.strokeStyle=p.ink;c.lineWidth=1.5;c.stroke()}
+  for(let i=0;i<18;i++){const f=(t*.08+hash(i))%1,tr=trees[i*3%trees.length];if(!this.visible(tr.x,tr.y,100))continue;const a=iso(tr.x+Math.sin(f*5+i)*20+f*29,tr.y+f*2,70*tr.r*(1-f));c.globalAlpha=Math.sin(f*Math.PI)*.65;oval(c,a[0],a[1],2.7,1.4,p.paper,p.ink,.9);c.globalAlpha=1}
   // All DOM callouts track actual world positions, not screen percentages.
   if(this.previousVoiceProgress!==v||this.previousVoiceIntro!==this.intro||this.previousVoiceHour!==this.hour||this.previousVoiceWidth!==this.width){
    const voices=cues.map(cue=>{const at=actorPositions.get(cue.id)||cue.at,[x,y]=this.worldToScreen(at.x,at.y,66),a=smooth(cue.start,cue.start+.027,v)*(1-smooth(cue.end-.03,cue.end,v))*smooth(.65,1,this.intro);const visibility=smooth(-35,20,x)*(1-smooth(this.width-20,this.width+35,x));return{cue,x,y,alpha:a*visibility*(1-smooth(.925,.963,v))}})

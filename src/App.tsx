@@ -4,16 +4,19 @@ import type {CityEngine,Frame} from './experience/world'
 import {InkMorph} from './experience/inkMorph'
 import './App.css'
 const lines=['戦う君の歌を、','戦わない奴らが笑うだろう。'],title=lines.join(''),finalChars=[...'ファイト！']
+const params=new URLSearchParams(location.search),debug=params.has('debug'),revision='R4 / Living streets'
 const fmt=(v:number)=>{const m=Math.floor(v*60);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
 function App(){
  const journey=useRef<HTMLElement>(null),stage=useRef<HTMLDivElement>(null),host=useRef<HTMLDivElement>(null),article=useRef<HTMLElement>(null),ink=useRef<HTMLCanvasElement>(null),hint=useRef<HTMLButtonElement>(null),final=useRef<HTMLDivElement>(null),clock=useRef<HTMLDivElement>(null),bar=useRef<HTMLDivElement>(null)
+ const diagnostics=useRef<HTMLOutputElement>(null)
  const voiceRefs=useRef(new Map<string,HTMLDivElement>()),engineRef=useRef<CityEngine|null>(null)
  const [failed,setFailed]=useState(false),[finished,setFinished]=useState(false)
  useEffect(()=>{
   let disposed=false,animation=0,timeout:number|undefined,morph:InkMorph|undefined,done=false,lastMinute=-1,lastFinal=false,layoutW=0,layoutH=0
   const voiceSizes=new Map<string,{w:number;h:number}>()
   const finalLetters=Array.from(final.current?.querySelectorAll<HTMLElement>('.final-char')||[])
-  const mount=performance.now(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const mount=performance.now(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches&&params.get('motion')!=='1'
+  const debugTimer=debug?window.setInterval(()=>{const d=host.current?.querySelector('canvas')?.dataset;if(diagnostics.current)diagnostics.current.textContent=revision+' · '+(reduced?'motion reduced':'motion on')+' · '+(d?.drawHz??'–')+' draws/s · '+(d?.pixelScale??'–')+'×'},500):undefined
   const measure=()=>{if(done)engineRef.current?.setProgress(clamp(window.scrollY/Math.max(1,document.documentElement.scrollHeight-window.innerHeight)))}
   function paint(f:Frame){
    if(disposed||!stage.current)return
@@ -65,11 +68,12 @@ function App(){
   }
   window.addEventListener('scroll',measure,{passive:true});window.addEventListener('resize',measure,{passive:true})
   ;(async()=>{try{const {CityEngine:Engine}=await import('./experience/world');if(disposed||!host.current)return;const e=new Engine(host.current,paint,reduced);engineRef.current=e;await e.init();if(disposed){e.destroy();return}measure();await begin(e)}catch(error){console.error('City renderer failed',error);if(!disposed){engineRef.current?.destroy();engineRef.current=null;setFailed(true)}}})()
-  return()=>{disposed=true;cancelAnimationFrame(animation);morph?.destroy();if(timeout!==undefined)clearTimeout(timeout);window.removeEventListener('scroll',measure);window.removeEventListener('resize',measure);engineRef.current?.destroy();engineRef.current=null}
+  return()=>{disposed=true;if(debugTimer!==undefined)clearInterval(debugTimer);cancelAnimationFrame(animation);morph?.destroy();if(timeout!==undefined)clearTimeout(timeout);window.removeEventListener('scroll',measure);window.removeEventListener('resize',measure);engineRef.current?.destroy();engineRef.current=null}
  },[])
  const scrollIntoStory=()=>{const j=journey.current,s=stage.current;if(j&&s)window.scrollTo({top:(document.documentElement.scrollHeight-innerHeight)*.155,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
  return <main className="journey" ref={journey}>
-  <div className="stage" ref={stage} data-ready="false" data-phase="intro">
+  <div className="stage" ref={stage} data-ready="false" data-phase="intro" data-revision="r4">
+   {debug&&<output ref={diagnostics} className="build-debug">{revision}</output>}
    <div ref={host} className="city-stage" aria-hidden="true"/>
    <div className="voice-layer" aria-hidden="true">{cues.map(c=><div key={c.id} ref={el=>{if(el)voiceRefs.current.set(c.id,el);else voiceRefs.current.delete(c.id)}} className={'voice voice-'+c.kind}>{c.text}</div>)}</div>
    <div ref={final} className="finale" aria-hidden="true"><div className="final-word" aria-label="ファイト！">{finalChars.map((c,i)=><span key={i} className="final-char" aria-hidden="true">{c}</span>)}</div></div>
