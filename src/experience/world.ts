@@ -1,4 +1,4 @@
-import {clamp,lerp,smooth,heroPath,route,crowd,doubts,cues,localHour,lightAt} from './story'
+import {clamp,lerp,smooth,heroPath,heroTravel,route,crowd,doubts,cues,witness,returningFriend,greetingPose,localHour,lightAt} from './story'
 import type {Point,Cue} from './story'
 
 /* Every visible line is drawn here, in one persistent, animated world.
@@ -145,7 +145,7 @@ function hallFront(c:CanvasRenderingContext2D,b:Building,p:Palette){
  for(let i=0;i<4;i++){const a=iso(b.x-1,b.y+b.d+7+i*5,8-i*2),q=iso(b.x+w+1,b.y+b.d+7+i*5,8-i*2);path(c,[a,q],p.muted,1.4)}
 }
 const roomIds=new Set([2,3,5,20,24,27,12])
-function cutaway(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number){
+function cutaway(c:CanvasRenderingContext2D,b:Building,p:Palette){
  if(!roomIds.has(b.seed))return
  const f='front',u=10,w=b.w-20,z=49,h=Math.min(65,b.h-57)
  if(h<28)return
@@ -167,16 +167,27 @@ function cutaway(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number){
   face(c,b,f,u+6,z+h*.55,w*.18,h*.23,p.paper,p.ink,1);path(c,[inFace(b,f,u+9,z+h*.59),inFace(b,f,u+w*.17,z+h*.7)],p.blue,1)
  }
  const [tx,ty]=inFace(b,f,u+w*.63,z+15);oval(c,tx,ty,15,6,p.paper,p.ink,1.35);path(c,[[tx,ty],[tx,ty+12]],p.ink,2.2)
- for(const side of [-1,1]){const [px,py]=inFace(b,f,u+w*(side===1?.79:.48),z+3);c.save();c.translate(px,py);let scale=Math.min(.55,h/75);c.scale(scale,scale);miniPerson(c,p,b.seed+side+15,t,0,side===1?'yellow':'blue',-side,Math.max(0,Math.sin(t*.85+b.seed+side))*.15);c.restore()}
+
  oval(c,tx-6,ty-2,3.1,2.4,p.yellow,p.ink,.9);oval(c,tx+7,ty+1,3,2,p.paper,p.ink,.9)
  path(c,[a,bb],p.ink,2.7)
 }
-function roofLife(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number){
+function roomResidents(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number){
+ if(!roomIds.has(b.seed))return
+ const f='front',u=10,w=b.w-20,z=49,h=Math.min(65,b.h-57)
+ if(h<28)return
+ for(const side of [-1,1]){
+  const [px,py]=inFace(b,f,u+w*(side===1?.79:.48),z+3)
+  c.save();c.translate(px,py);const scale=Math.min(.55,h/75);c.scale(scale,scale)
+  miniPerson(c,p,b.seed*2+side+1000,t,0,side===1?'yellow':'blue',-side,0,.9,.45*Math.max(0,Math.sin(t*1.15+b.seed+side)))
+  c.restore()
+ }
+}
+function roofArtDetails(c:CanvasRenderingContext2D,b:Building,p:Palette){
  const {x,y,w,d,h,style}=b
  if(style===0||style===3){
   if(b.seed%2===0){
-   for(const off of [0,1,2]){const [px,py]=iso(x+26+off*24,y+d-25,h+9);polygon(c,[[px-8,py-8],[px+8,py-8],[px+5,py],[px-5,py]],p.paper,p.ink,1.1);for(let j=0;j<4;j++){const a=j*1.1+off,xx=px+Math.sin(a)*8+Math.sin(t*.6+j),yy=py-13-Math.cos(a)*4;path(c,[[px,py-5],[xx,yy]],p.ink,.8);oval(c,xx,yy,3.3,3,p.paper,p.ink,.8)}}
-   const [px,py]=iso(x+w*.56,y+d*.4,h+9);c.save();c.translate(px,py);c.scale(.53,.53);miniPerson(c,p,b.seed,t,.08,'yellow',1);c.restore()
+   for(const off of [0,1,2]){const [px,py]=iso(x+26+off*24,y+d-25,h+9);polygon(c,[[px-8,py-8],[px+8,py-8],[px+5,py],[px-5,py]],p.paper,p.ink,1.1);for(let j=0;j<4;j++){const a=j*1.1+off,xx=px+Math.sin(a)*8,yy=py-13-Math.cos(a)*4;path(c,[[px,py-5],[xx,yy]],p.ink,.8);oval(c,xx,yy,3.3,3,p.paper,p.ink,.8)}}
+
   }else{
    const [px,py]=iso(x+w*.52,y+d*.55,h+9);oval(c,px,py,19,10,p.paper,p.ink,1.4);path(c,[[px,py],[px,py-26]],p.ink,1.7);polygon(c,[[px-22,py-22],[px,py-38],[px+22,py-22],[px,py-15]],b.accent===1?p.blue:p.paper,p.ink,1.35)
   }
@@ -189,6 +200,13 @@ function roofLife(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number){
   polygon(c,[iso(xx-28,yy-6,zz+59),iso(xx+30,yy-6,zz+59),iso(xx+30,yy+38,zz+59),iso(xx-28,yy+38,zz+59)],p.roof,p.ink,1.5)
   polygon(c,[iso(xx-28,yy+38,zz+59),iso(xx+30,yy+38,zz+59),iso(xx,yy+16,zz+94)],p.roof,p.ink,1.7)
  }
+}
+function roofResident(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number){
+ if((b.style!==0&&b.style!==3)||b.seed%2!==0)return
+ const pace=Math.sin(t*.21+b.seed),px=b.x+b.w*.56+pace*15,py=b.y+b.d*.4+Math.sin(t*.31+b.seed)*7
+ const [x,y]=iso(px,py,b.h+9);c.save();c.translate(x,y);c.scale(.53,.53)
+ miniPerson(c,p,b.seed+2000,t,.25*Math.abs(Math.cos(t*.21+b.seed)),'yellow',Math.cos(t*.21+b.seed)>0?1:-1,0,.9,.24*Math.max(0,Math.sin(t*.9+b.seed)))
+ c.restore()
 }
 function drawBuilding(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number,lod:number){
  const {x,y,w,d,h}=b
@@ -223,19 +241,20 @@ function drawBuilding(c:CanvasRenderingContext2D,b:Building,p:Palette,t:number,l
   for(let i=0;i<3;i++){const [px,py]=iso(x+w*.2+i*18,y+d+16,3);polygon(c,[[px-5,py-9],[px+5,py-7],[px+4,py],[px-4,py-2]],p.yellow,p.ink,1);oval(c,px,py-12,5,4,p.paper,p.ink,1)}
  }
 }
-function miniPerson(c:CanvasRenderingContext2D,p:Palette,seed:number,t:number,walk:number,color:string,dir=1,cheer=0,mood=1){
+function drawMiniPerson(c:CanvasRenderingContext2D,p:Palette,seed:number,t:number,walk:number,color:string,dir=1,cheer=0,mood=1,gesture=0){
  const cloth=color==='blue'?p.blue:color==='yellow'?p.yellow:p.paper,coat=seed%6===3,skirt=seed%7===2
- const phase=t*7.5+seed*1.83,stride=Math.sin(phase)*walk,bob=Math.abs(Math.sin(phase))*walk*2
+ const phase=t*7.5+seed*1.83,stride=Math.sin(phase)*walk,bob=Math.abs(Math.sin(phase))*walk*2+Math.sin(t*1.7+seed*.61)*.25
  c.save();c.scale(dir,1);c.translate(0,-bob);c.lineCap='round';c.lineJoin='round'
  // The outline follows articulated limbs instead of sliding the body as a single sticker.
  const leg=(side:number)=>{const z=side*stride,hip=side*5,knee=hip+z*7,foot=hip+z*12;path(c,[[hip,-22],[knee,-11],[foot,-.5]],p.ink,5.3);path(c,[[foot-1,-.5],[foot+5,-.2]],p.ink,5)}
  leg(-1);leg(1);if(skirt)polygon(c,[[-7,-27],[8,-27],[12,-12],[-12,-12]],p.roof,p.ink,1.6)
- const arm=(side:number)=>{const swing=side*stride,shoulder=side*8,up=side===1?cheer:cheer*.31,ex=shoulder+side*(5+up*5),ey=-27+Math.abs(swing)*3-up*19,hx=ex+side*(3+up*4),hy=ey+5-up*13+swing*5;path(c,[[shoulder,-36],[ex,ey],[hx,hy]],p.ink,6.8);path(c,[[shoulder,-36],[ex,ey],[hx,hy]],cloth,3.7);oval(c,hx,hy,2.65,2.8,p.paper,p.ink,1.2)}
+ const arm=(side:number)=>{const swing=side*stride,shoulder=side*8,up=side===1?Math.max(cheer,gesture*.49):Math.max(cheer*.31,gesture*.17),ex=shoulder+side*(5+up*5),ey=-27+Math.abs(swing)*3-up*19+gesture*Math.sin(t*2.25+seed)*2,hx=ex+side*(3+up*4+gesture*4),hy=ey+5-up*13+swing*5;path(c,[[shoulder,-36],[ex,ey],[hx,hy]],p.ink,6.8);path(c,[[shoulder,-36],[ex,ey],[hx,hy]],cloth,3.7);oval(c,hx,hy,2.65,2.8,p.paper,p.ink,1.2)}
  arm(-1)
  c.beginPath();c.moveTo(-7,-39);c.quadraticCurveTo(-11,-37,-10,-27);c.lineTo(coat?-12:-8,coat?-13:-20);c.quadraticCurveTo(0,coat?-11:-17,coat?12:9,coat?-13:-20);c.lineTo(11,-33);c.quadraticCurveTo(10,-40,4,-40);c.closePath();c.fillStyle=cloth;c.fill();c.strokeStyle=p.ink;c.lineWidth=1.65;c.stroke()
  if(seed%4===0){path(c,[[-8,-39],[5,-21]],p.ink,1.6);polygon(c,[[5,-32],[15,-31],[15,-20],[5,-21]],p.yellow,p.ink,1.5)}
  arm(1)
  // Varied haircuts, blinking eyes, an expressive small face.
+ c.save();c.translate(mood<.25?1.8*(.25-mood)*4:0,Math.max(0,.35-mood)*5+gesture*Math.sin(t*2.2+seed)*.7);
  oval(c,-1,-47,11,12,p.ink,p.ink,1)
  if(seed%3===0)oval(c,-10,-48,6,6,p.ink)
  if(seed%3===1)oval(c,-9,-55,6,6,p.ink)
@@ -246,11 +265,34 @@ function miniPerson(c:CanvasRenderingContext2D,p:Palette,seed:number,t:number,wa
  c.beginPath();c.moveTo(4,-43);c.quadraticCurveTo(7,-43+mood*3,9,-44);c.strokeStyle=p.ink;c.lineWidth=1.1;c.stroke()
  if(seed%8===3){oval(c,4,-49,5,3.7,'',p.ink,1.15);path(c,[[-8,-49],[-1,-49]],p.ink,1)}
  if(seed%9===5){polygon(c,[[-12,-53],[-11,-61],[5,-64],[9,-55]],p.blue,p.ink,1.35);path(c,[[-12,-53],[13,-55]],p.ink,2.4)}
+ c.restore()
  if(coat){path(c,[[0,-36],[0,-17]],p.ink,1.25);oval(c,3,-27,1,1,p.ink);oval(c,3,-22,1,1,p.ink)}
  c.restore()
 }
-function person(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,seed:number,t:number,walk:number,color:string,dir:number,cheer=0,mood=1,sz=1){
- const [px,py]=iso(x,y);oval(c,px+2,py,12*sz,4.5*sz,p.shadow);c.save();c.translate(px,py);c.scale(sz,sz);miniPerson(c,p,seed,t,walk,color,dir,cheer,mood);c.restore()
+// Cache compact vector-generated pose frames per resident. Position, depth, and camera
+// still update on every rendered frame; only tiny limb/face poses use a staggered cadence.
+type PoseTile={canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;pose:string}
+const poseBanks=new WeakMap<Palette,Map<string,PoseTile>>()
+function miniPerson(c:CanvasRenderingContext2D,p:Palette,seed:number,t:number,walk:number,color:string,dir=1,cheer=0,mood=1,gesture=0){
+ if(t===0){drawMiniPerson(c,p,seed,t,walk,color,dir,cheer,mood,gesture);return}
+ let bank=poseBanks.get(p);if(!bank){bank=new Map();poseBanks.set(p,bank)}
+ const key=seed+':'+color,rate=seed===4?24:walk>.15||cheer>.1?14:8
+ const offset=hash(seed+41),step=Math.floor(t*rate+offset),qt=t===0?0:(step-offset)/rate
+ const qw=Math.round(walk*12)/12,qc=Math.round(cheer*16)/16,qm=Math.round(mood*12)/12,qg=Math.round(gesture*12)/12
+ const pose=[rate,step,qw,qc,qm,qg].join(':')
+ let tile=bank.get(key)
+ if(!tile){
+  const canvas=document.createElement('canvas');canvas.width=152;canvas.height=176
+  tile={canvas,ctx:canvas.getContext('2d')!,pose:''};bank.set(key,tile)
+ }
+ if(tile.pose!==pose){
+  const ctx=tile.ctx;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,152,176);ctx.setTransform(2,0,0,2,76,158)
+  drawMiniPerson(ctx,p,seed,qt,qw,color,1,qc,qm,qg);tile.pose=pose
+ }
+ c.save();c.scale(dir,1);c.drawImage(tile.canvas,-38,-79,76,88);c.restore()
+}
+function person(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,seed:number,t:number,walk:number,color:string,dir:number,cheer=0,mood=1,sz=1,gesture=0){
+ const [px,py]=iso(x,y);oval(c,px+2,py,12*sz,4.5*sz,p.shadow);c.save();c.translate(px,py);c.scale(sz,sz);miniPerson(c,p,seed,t,walk,color,dir,cheer,mood,gesture);c.restore()
 }
 function tree(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,t:number,seed:number,r=1){
  const [px,py]=iso(x,y);oval(c,px,py+2,31*r,13*r,p.shadow)
@@ -284,7 +326,7 @@ function bench(c:CanvasRenderingContext2D,x:number,y:number,p:Palette){
 }
 function cafe(c:CanvasRenderingContext2D,x:number,y:number,p:Palette,seed:number,t:number){
  // A small gathering, cups with steam, and a wind-animated umbrella.
- person(c,x-18,y-17,p,seed,t,0,'white',1,0,1,.72);person(c,x+20,y+10,p,seed+1,t,0,seed%2?'yellow':'blue',-1,0,1,.72)
+ person(c,x-18,y-17,p,seed*2+200,t,0,'white',1,0,1,.72,.75*Math.max(0,Math.sin(t*.85+seed)));person(c,x+20,y+10,p,seed*2+201,t,0,seed%2?'yellow':'blue',-1,0,1,.72,.65*Math.max(0,Math.sin(t*.85+seed+Math.PI)))
  const [px,py]=iso(x,y,18);path(c,[[px,py],[px,py+20]],p.ink,2.6);oval(c,px,py,25,12,p.paper,p.ink,1.7)
  for(const side of [-1,1]){const xx=px+side*9;oval(c,xx,py-1,4,2.2,p.yellow,p.ink,1);c.beginPath();c.moveTo(xx-3,py-2);c.lineTo(xx-2,py+2);c.quadraticCurveTo(xx,py+5,xx+3,py+2);c.lineTo(xx+4,py-2);c.strokeStyle=p.ink;c.lineWidth=1;c.stroke();for(let i=0;i<2;i++){const a=(t*.42+i*.5+seed*.1)%1;c.globalAlpha=(1-a)*.55;c.beginPath();c.moveTo(xx,py-5-a*17);c.quadraticCurveTo(xx+5,py-12-a*17,xx+1,py-16-a*17);c.strokeStyle=p.ink;c.lineWidth=.9;c.stroke();c.globalAlpha=1}}
  const [ux,uy]=iso(x,y,59),wind=Math.sin(t*.6+seed)*1.4
@@ -346,35 +388,60 @@ export class CityEngine{
  private raf=0;private observer?:ResizeObserver;private destroyed=false
  private intro=0;private progress=0;private target=0;private time=0;private last=0;private width=1;private height=1;private dpr=1;private hour=localHour();private clockSample=0
  private center:V=[0,0];private zoom=1;private offset:V=[0,0];private p:Palette=palette(this.hour)
- private lastRender=0;private renderCost=14;private paintedProgress=0
+ private lastRender=0;private renderCost=14;private frameInterval=33;private paintedProgress=0
  private buildingCache=new Map<number,{canvas:HTMLCanvasElement;left:number;top:number;width:number;height:number;quality:number}>()
  private treeCache=new Map<number,HTMLCanvasElement>()
+ private groundTile?:{canvas:HTMLCanvasElement;q:number}
+ private debug=new URLSearchParams(location.search).has('debug')
+ private previousVoiceProgress=-1;private previousVoiceIntro=-1;private previousVoiceHour=-1;private previousVoiceWidth=0
  private host:HTMLElement;private paint:(f:Frame)=>void;private reduced:boolean
  constructor(host:HTMLElement,paint:(f:Frame)=>void,reduced:boolean){this.host=host;this.paint=paint;this.reduced=reduced;this.ctx=this.canvas.getContext('2d',{alpha:false})!;if(!this.ctx)throw new Error('Canvas 2D is unavailable')}
- async init(){this.host.appendChild(this.canvas);this.canvas.setAttribute('aria-hidden','true');this.canvas.dataset.renderer='live-vector';this.observer=new ResizeObserver(()=>{this.resize();this.render()});this.observer.observe(this.host);this.resize();this.render();this.raf=requestAnimationFrame(this.tick)}
+ async init(){this.host.appendChild(this.canvas);this.canvas.setAttribute('aria-hidden','true');this.canvas.dataset.renderer='live-vector';this.observer=new ResizeObserver(()=>{if(this.resize())this.render()});this.observer.observe(this.host);this.resize();this.render();this.raf=requestAnimationFrame(this.tick)}
  setIntro(v:number){this.intro=clamp(v);if(this.intro>=1&&this.reduced)this.render()}
  setProgress(v:number){this.target=clamp(v);if(this.reduced&&this.progress!==this.target){this.progress=this.target;this.render()}}
- capture(){this.render();return this.canvas}
- private resize(){this.width=Math.max(1,this.host.clientWidth);this.height=Math.max(1,this.host.clientHeight);this.dpr=Math.min(devicePixelRatio||1,1.7);this.canvas.width=Math.round(this.width*this.dpr);this.canvas.height=Math.round(this.height*this.dpr);this.canvas.style.width=this.width+'px';this.canvas.style.height=this.height+'px'}
- private tick=(now:number)=>{if(this.destroyed)return;const elapsed=this.last?Math.min(.5,(now-this.last)/1000):0,dt=Math.min(.06,elapsed);this.last=now;if(this.intro<.97){this.raf=requestAnimationFrame(this.tick);return}if(!this.reduced)this.time+=dt
- const old=this.progress;this.progress=this.reduced?this.target:lerp(old,this.target,1-Math.exp(-Math.max(elapsed,.015)*11));if(Math.abs(this.target-this.progress)<.00015)this.progress=this.target
- let lightChanged=false;if(now-this.clockSample>2000){const hour=localHour();if(hour!==this.hour){this.hour=hour;this.p=palette(this.hour);this.buildingCache.clear();this.treeCache.clear();lightChanged=true}this.clockSample=now}
- if(this.reduced&&!lightChanged){this.raf=requestAnimationFrame(this.tick);return}
- // Adapt the idle and travelling frame budget to real render cost. Input and wall-clock motion
- // keep advancing independently, even when the browser cannot present all frames.
- const moving=Math.abs(this.target-this.progress)>.0002,frameBudget=Math.max(moving?15:27,Math.min(55,this.renderCost*1.35))
- if(now-this.lastRender>=frameBudget||lightChanged){const start=performance.now();this.render(Math.min(1,Math.abs(this.progress-this.paintedProgress)*820));this.renderCost=lerp(this.renderCost,performance.now()-start,.17);this.lastRender=now;this.paintedProgress=this.progress}
- this.raf=requestAnimationFrame(this.tick)}
+ capture(){return this.canvas}
+ private resize(){
+  const w=Math.max(1,this.host.clientWidth),h=Math.max(1,this.host.clientHeight),mobile=w/h<.85
+  // Constrain high-DPI raster work, rather than reducing the number of living details.
+  const dpr=Math.max(.85,Math.min(devicePixelRatio||1,mobile?1.4:1.55,Math.sqrt((mobile?1.05e6:2.25e6)/(w*h))))
+  if(this.width===w&&this.height===h&&this.dpr===dpr&&this.canvas.width===Math.round(w*dpr))return false
+  if((this.width/this.height<.85)!==mobile)this.groundTile=undefined
+  this.width=w;this.height=h;this.dpr=dpr;this.canvas.width=Math.round(w*dpr);this.canvas.height=Math.round(h*dpr)
+  this.canvas.style.width=w+'px';this.canvas.style.height=h+'px';this.previousVoiceWidth=0
+  if(this.debug)this.canvas.dataset.pixelScale=dpr.toFixed(2)
+  return true
+ }
+ private tick=(now:number)=>{
+  if(this.destroyed)return
+  const elapsed=this.last?Math.min(.5,(now-this.last)/1000):0;this.last=now
+  if(this.intro<.97||document.hidden){this.raf=requestAnimationFrame(this.tick);return}
+  // Ambient life runs on wall-clock time, independent of scroll and camera smoothing.
+  if(!this.reduced)this.time+=elapsed
+  const old=this.progress;this.progress=this.reduced?this.target:lerp(old,this.target,1-Math.exp(-Math.max(elapsed,.015)*11))
+  if(Math.abs(this.target-this.progress)<.00015)this.progress=this.target
+  let lightChanged=false
+  if(now-this.clockSample>2000){const hour=localHour();if(hour!==this.hour){this.hour=hour;this.p=palette(this.hour);this.buildingCache.clear();this.treeCache.clear();this.groundTile=undefined;lightChanged=true}this.clockSample=now}
+  if(this.reduced&&!lightChanged){this.raf=requestAnimationFrame(this.tick);return}
+  const moving=Math.abs(this.target-this.progress)>.0002||Math.abs(this.paintedProgress-this.progress)>.0002
+  const frameBudget=Math.max(moving?0:31,Math.min(50,this.renderCost*1.15))
+  if(now-this.lastRender>=frameBudget||lightChanged){
+   const start=performance.now();this.render(Math.min(1,Math.abs(heroTravel(this.progress)-heroTravel(this.paintedProgress))*1300))
+   this.renderCost=lerp(this.renderCost,performance.now()-start,.17);this.frameInterval=lerp(this.frameInterval,Math.min(250,Math.max(1,now-this.lastRender)),.15);this.lastRender=now;this.paintedProgress=this.progress
+   if(this.debug){this.canvas.dataset.renderMs=this.renderCost.toFixed(2);this.canvas.dataset.drawHz=(1000/this.frameInterval).toFixed(1)}
+  }
+  this.raf=requestAnimationFrame(this.tick)
+ }
  private worldToScreen(x:number,y:number,z=0):V{const a=iso(x,y,z);return[a[0]*this.zoom+this.offset[0],a[1]*this.zoom+this.offset[1]]}
  private visible(x:number,y:number,r=160){const [px,py]=this.worldToScreen(x,y);return px>-r*this.zoom&&px<this.width+r*this.zoom&&py>-r*this.zoom&&py<this.height+r*this.zoom}
  private camera(v:number,hero:Point){
   const mobile=this.width/this.height<.85,base=mobile?Math.max(.67,this.width/570):Math.max(.72,Math.min(this.width/1220,this.height/790))
   const approach=smooth(0,.17,v),open=smooth(.49,.67,v),ending=smooth(.76,1,v)
+  const tension=smooth(.13,.23,v)*(1-smooth(.465,.59,v))
   const corner=mobile?smooth(.40,.46,v)*(1-smooth(.54,.60,v)):0
   const overall=iso(-45,18,62),follow=iso(hero.x+lerp(55,112,open)-75*corner,hero.y-lerp(24,3,open)+48*corner,lerp(43,64,open)),plaza=iso(235,44,65)
   const followX=lerp(follow[0],plaza[0],ending*.96),followY=lerp(follow[1],plaza[1],ending*.96)
   this.center=[lerp(overall[0],followX,approach),lerp(overall[1],followY,approach)]
-  this.zoom=base*lerp(mobile?.75:.73,lerp(mobile?1.42:1.48,mobile?.98:1.02,open),approach)*(1-ending*.09)
+  this.zoom=base*lerp(mobile?.75:.73,lerp(mobile?1.42:1.48,mobile?.98:1.02,open),approach)*(1-ending*.09)*(1+tension*.055)
   this.offset=[this.width*.5-this.center[0]*this.zoom,this.height*(.47+approach*.07)-this.center[1]*this.zoom]
  }
  private livingTree(c:CanvasRenderingContext2D,tr:{x:number;y:number;r:number;s:number},t:number){
@@ -386,26 +453,26 @@ export class CityEngine{
  private architecture(c:CanvasRenderingContext2D,b:Building,t:number){
   // Cache each building's static vector paths separately at the current pixel density.
   // The world never becomes a single flattened plate; inhabitants, awnings and roofs remain live.
-  const p=this.p,quality=Math.min(2,Math.max(1.55,this.dpr*1.12))
+  const p=this.p,quality=Math.min(1.65,Math.max(1.25,this.dpr*1.05))
   let tile=this.buildingCache.get(b.seed)
   if(!tile||tile.quality<quality){
-   const {x,y,w,d,h}=b,points=[iso(x,y),iso(x+w+36,y+15),iso(x+w+36,y+d+36),iso(x,y+d+30),iso(x,y,h+120),iso(x+w,y,h+120),iso(x+w,y+d,h+120),iso(x,y+d,h+120)]
+   const {x,y,w,d,h}=b,topHeight=h+(b.seed===21?124:60),points=[iso(x,y),iso(x+w+36,y+15),iso(x+w+36,y+d+36),iso(x,y+d+30),iso(x,y,topHeight),iso(x+w,y,topHeight),iso(x+w,y+d,topHeight),iso(x,y+d,topHeight)]
    const left=Math.floor(Math.min(...points.map(v=>v[0]))-14),right=Math.ceil(Math.max(...points.map(v=>v[0]))+14),top=Math.floor(Math.min(...points.map(v=>v[1]))-8),bottom=Math.ceil(Math.max(...points.map(v=>v[1]))+12)
    const canvas=document.createElement('canvas'),width=right-left,height=bottom-top;canvas.width=Math.ceil(width*quality);canvas.height=Math.ceil(height*quality)
-   const ctx=canvas.getContext('2d')!;ctx.setTransform(quality,0,0,quality,-left*quality,-top*quality);ctx.lineJoin='round';ctx.lineCap='round';drawBuilding(ctx,b,p,0,1)
+   const ctx=canvas.getContext('2d')!;ctx.setTransform(quality,0,0,quality,-left*quality,-top*quality);ctx.lineJoin='round';ctx.lineCap='round';drawBuilding(ctx,b,p,0,1);roofArtDetails(ctx,b,p);cutaway(ctx,b,p)
    tile={canvas,left,top,width,height,quality};this.buildingCache.set(b.seed,tile)
   }
   c.drawImage(tile.canvas,tile.left,tile.top,tile.width,tile.height)
   // Front-room inhabitants, rooftop gardens and the clock tower are part of the live geometry.
-  roofLife(c,b,p,t);cutaway(c,b,p,t)
+  roofResident(c,b,p,t);roomResidents(c,b,p,t)
   if(b.shop&&this.zoom>.73&&b.seed%2===0&&!curvedIds.has(b.seed)){
    const count=Math.max(2,Math.floor(b.w/(b.style===0?47:b.style===2?38:32))),n=Math.max(2,count-1),cw=b.w/n,u=cw+5
    // Keep the motion inside the shop's actual window rather than drawing over its awning.
    const [px,py]=inFace(b,'front',u+(cw-10)*.52,11)
-   c.save();c.translate(px,py);c.scale(.24,.24);miniPerson(c,p,b.seed+99,t,.12,'yellow',1);c.restore()
+   c.save();c.translate(px,py);c.scale(.24,.24);miniPerson(c,p,b.seed+3000,t,.12,'yellow',1);c.restore()
   }
  }
- private ground(c:CanvasRenderingContext2D,p:Palette,t:number){
+ private drawGround(c:CanvasRenderingContext2D,p:Palette){
   // Continuous block grid, paving on an actual plane; foreground and background meet naturally.
   rect(c,-1210,-950,2300,1990,p,p.ground)
   for(const y of [-720,-320,303,465,635]){rect(c,-1170,y-26,2230,52,p,p.stone);for(const dy of [-26,26])path(c,[iso(-1170,y+dy),iso(1060,y+dy)],p.muted,1.2)}
@@ -424,7 +491,7 @@ export class CityEngine{
   for(const r of [132,143,158])oval(c,cx,cy,r*1.225,r*.65,'',p.muted,.85)
   // A canal and stone bridge, both in the same map.
   rect(c,693,-850,81,1870,p,p.water,0,p.ink)
-  for(let i=0;i<40;i++){const x=700+hash(i+14)*60,y=-850+((i*47+t*14)%1820),a=iso(x,y);path(c,[[a[0]-9,a[1]],[a[0]+9,a[1]-2]],p.paper,1.15)}
+
   rect(c,675,-58,117,101,p,p.stone,5,p.ink)
   for(let i=0;i<5;i++)path(c,[iso(675+i*23,-58,5),iso(675+i*23,43,5)],p.muted,1)
   for(const y of [-58,43]){path(c,[iso(675,y,17),iso(792,y,17)],p.ink,3);for(let x=675;x<=792;x+=19)path(c,[iso(x,y,5),iso(x,y,17)],p.ink,1.65)}
@@ -432,10 +499,26 @@ export class CityEngine{
   for(const y of [440,462]){path(c,[iso(-1150,y),iso(1040,y)],p.muted,2);path(c,[iso(-1150,y+3),iso(1040,y+3)],p.paper,1)}
   for(let x=-1120;x<1030;x+=30)path(c,[iso(x,437),iso(x,469)],p.muted,1)
  }
+ private ground(c:CanvasRenderingContext2D,p:Palette,t:number){
+  // One runtime-generated terrain surface; only the visible crop is composited.
+  // Water is still live. Buildings/people retain individual depth and occlusion.
+  const left=-2010,top=-1030,right=1800,bottom=1030,q=this.width/this.height<.85?.8:1
+  if(!this.groundTile){
+   const tile=document.createElement('canvas');tile.width=Math.ceil((right-left)*q);tile.height=Math.ceil((bottom-top)*q)
+   const ctx=tile.getContext('2d')!;ctx.setTransform(q,0,0,q,-left*q,-top*q);ctx.lineJoin='round';ctx.lineCap='round';this.drawGround(ctx,p);this.groundTile={canvas:tile,q}
+  }
+  const tile=this.groundTile,k=tile.q,l=Math.max(left,-this.offset[0]/this.zoom-2),r=Math.min(right,(this.width-this.offset[0])/this.zoom+2),u=Math.max(top,-this.offset[1]/this.zoom-2),b=Math.min(bottom,(this.height-this.offset[1])/this.zoom+2)
+  if(r>l&&b>u)c.drawImage(tile.canvas,(l-left)*k,(u-top)*k,(r-l)*k,(b-u)*k,l,u,r-l,b-u)
+  // Avoid painting over the stone bridge.
+  for(let i=0;i<40;i++){const x=700+hash(i+14)*60,y=-850+((i*47+t*14)%1820)
+   if(y>-69&&y<56||!this.visible(x,y,20))continue
+   const a=iso(x,y);path(c,[[a[0]-9,a[1]],[a[0]+9,a[1]-2]],p.paper,1.15)
+  }
+ }
  private render(walk=0){
   if(this.destroyed)return
   const v=this.progress,t=this.time,p=this.p,c=this.ctx
-  const heroT=smooth(.07,.75,v),hero=route(heroPath,heroT),heroNext=route(heroPath,Math.min(1,heroT+.004))
+  const heroT=heroTravel(v),hero=route(heroPath,heroT),heroNext=route(heroPath,Math.min(1,heroT+.004))
   this.camera(v,hero)
   c.setTransform(this.dpr,0,0,this.dpr,0,0);c.fillStyle=p.paper;c.fillRect(0,0,this.width,this.height)
   c.translate(...this.offset);c.scale(this.zoom,this.zoom);c.lineJoin='round';c.lineCap='round'
@@ -452,25 +535,49 @@ export class CityEngine{
   add(246,-24,120,()=>fountain(c,246,-24,p,t),222)
   add(116,-163,80,()=>musician(c,116,-163,p,t))
   const dogX=388+Math.sin(t*.045)*48,dogY=218+Math.cos(t*.045)*13;add(dogX,dogY,85,()=>{person(c,dogX-22,dogY+8,p,23,t,.45,'white',1,0,1,.89);dog(c,dogX+12,dogY-7,p,t)})
-  // More than twenty local residents take separate routes or inhabit the cafés.
+  // Actual asynchronous residents: walk, pause at a window, turn, then continue.
+  // No one is phase-locked to a scroll position.
+  let ambientSignature=''
   for(let i=0;i<16;i++){
-   const phase=(t*(.009+(i%3)*.002)+hash(i*27+6))%2,travel=phase<=1?phase:2-phase,x=-1040+travel*1000,y=(i%2?-1:1)*(28+hash(i+2)*22)
-   const backwards=phase>1,xx=x
-   add(xx,y,70,()=>person(c,xx,y,p,60+i,t,1,i%4===0?'blue':i%5===0?'yellow':'white',backwards?-1:1,0,.8,.72+hash(i+64)*.13))
+   const phase=(t*(.009+(i%3)*.002)+hash(i*27+6))%2,travel=phase<=1?phase:2-phase,backwards=phase>1
+   // Alternating short pauses at either end of the trip, with rounded acceleration.
+   const u=smooth(.02,.98,travel),x=-1040+u*1000,y=(i%2?-1:1)*(28+hash(i+2)*22)+Math.sin(t*.28+i)*2.3
+   const step=smooth(.02,.08,travel)*(1-smooth(.92,.98,travel))
+   if(this.debug&&this.visible(x,y,5))ambientSignature+=i+':'+x.toFixed(2)+','+y.toFixed(2)+';'
+   add(x,y,70,()=>person(c,x,y,p,60+i,t,step,i%4===0?'blue':i%5===0?'yellow':'white',backwards?-1:1,0,.8,.72+hash(i+64)*.13,(1-step)*.3))
   }
-  for(let i=0;i<8;i++){const a=t*.075*(1-smooth(.65,.89,v))+i*TAU/8,x=244+Math.cos(a)*206,y=18+Math.sin(a)*181;add(x,y,80,()=>person(c,x,y,p,80+i,t,.75*(1-smooth(.68,.85,v)),i%3===0?'yellow':'white',Math.sin(a)>0?-1:1,smooth(.78+i*.008,.9+i*.004,v),.9,.83))}
-  for(const [i,d] of doubts.entries())add(d.x,d.y,72,()=>person(c,d.x,d.y,p,31+i,t,0,i%2?'white':'blue',i%2?-1:1,0,.06,.94))
-  for(const d of crowd){const response=smooth(d.at,d.at+.035,v);add(d.x,d.y,90,()=>person(c,d.x,d.y,p,d.seed+13,t,0,d.color,d.x<240?1:-1,response*(.82+.12*Math.sin(t*4+d.seed)),.7+.3*response,.98))}
+  for(let i=0;i<8;i++){
+   const a=t*(.025+hash(i+861)*.015)+i*TAU/8,r=185+hash(i+7)*32,x=244+Math.cos(a)*r,y=18+Math.sin(a)*r*.85
+   if(this.debug&&this.visible(x,y,5))ambientSignature+='p'+i+':'+x.toFixed(2)+','+y.toFixed(2)+';'
+   add(x,y,80,()=>person(c,x,y,p,80+i,t,.69,i%3===0?'yellow':'white',Math.sin(a)+Math.cos(a)>0?-1:1,0,.9,.83))
+  }
+  for(const [i,d] of doubts.entries()){
+   const cue=cues[i],talk=smooth(cue.start,cue.start+.025,v)*(1-smooth(cue.end-.02,cue.end,v))
+   add(d.x,d.y,72,()=>person(c,d.x,d.y,p,31+i,t,0,i%2?'white':'blue',i%2?-1:1,0,.04,.94,.16+.63*talk*(.6+.4*Math.sin(t*2.4+i))))
+  }
+  const greeters=[witness,returningFriend,...crowd]
+  const actorPositions=new Map<string,Point>()
+  for(const [i,d] of greeters.entries()){
+   const pos=greetingPose(d,v),response=smooth(d.at,d.at+.035,v)
+   actorPositions.set(i===0?'witness':i===1?'friend':'c'+(i-2),pos)
+   const lift=response*(.74+.21*Math.sin(t*2.7+d.seed))
+   add(pos.x,pos.y,90,()=>person(c,pos.x,pos.y,p,d.seed+4000,t,.06*(1-response),d.color,d.x<240?1:-1,lift,.76+.24*response,i===0?1.05:.98,.18+.26*Math.max(0,Math.sin(t*.8+d.seed))))
+  }
+  if(this.debug){this.canvas.dataset.ambient=ambientSignature;this.canvas.dataset.hero=hero.x.toFixed(2)+','+hero.y.toFixed(2)}
   const bikePhase=(t*.026+.22)%1,bx=-1050+bikePhase*920;add(bx,-28,80,()=>bicycle(c,bx,-28,p,t))
   const trX=-1150+((t*29+850)%2190);add(trX,450,135,()=>tram(c,trX,450,p,t))
-  add(hero.x,hero.y,100,()=>person(c,hero.x,hero.y,p,4,t,walk,'blue',heroNext.x-heroNext.y>=hero.x-hero.y?1:-1,0,lerp(.15,1,smooth(.47,.75,v)),1.15),hero.x+hero.y+.3)
+  add(hero.x,hero.y,100,()=>person(c,hero.x,hero.y,p,4,t,walk*(1-.38*smooth(.16,.3,v)*(1-smooth(.49,.57,v))),'blue',heroNext.x-heroNext.y>=hero.x-hero.y?1:-1,.25*smooth(.64,.76,v)*(1-smooth(.88,1,v)),lerp(.07,1,smooth(.52,.72,v)),1.15),hero.x+hero.y+.3)
   items.sort((a,b)=>a.depth-b.depth);for(const e of items)e.draw()
   // Fine living details above the geometry: birds, a few windblown petals and drawn movement lines.
   for(let i=0;i<9;i++){const f=(t*.036+i/9)%1,x=-880+f*1520,y=-350+hash(i+22)*530,z=220+hash(i+62)*55,[px,py]=iso(x,y,z),flap=3+Math.sin(t*6+i)*2;c.beginPath();c.moveTo(px-8,py-flap);c.quadraticCurveTo(px-3,py-flap-1,px,py);c.quadraticCurveTo(px+4,py-flap-1,px+8,py-flap);c.strokeStyle=p.ink;c.lineWidth=1.5;c.stroke()}
   for(let i=0;i<18;i++){const f=(t*.08+hash(i))%1,tr=trees[i*3%trees.length],a=iso(tr.x+Math.sin(f*5+i)*20+f*29,tr.y+f*2,70*tr.r*(1-f));c.globalAlpha=Math.sin(f*Math.PI)*.65;oval(c,a[0],a[1],2.7,1.4,p.paper,p.ink,.9);c.globalAlpha=1}
   // All DOM callouts track actual world positions, not screen percentages.
-  const voices=cues.map(cue=>{const [x,y]=this.worldToScreen(cue.at.x,cue.at.y,66),a=smooth(cue.start,cue.start+.027,v)*(1-smooth(cue.end-.03,cue.end,v))*smooth(.65,1,this.intro);const visible=smooth(-35,20,x)*(1-smooth(this.width-20,this.width+35,x));return{cue,x,y,alpha:a*visible}})
-  this.paint({intro:this.intro,progress:v,hour:this.hour,final:smooth(.92,.995,v),voices})
+  if(this.previousVoiceProgress!==v||this.previousVoiceIntro!==this.intro||this.previousVoiceHour!==this.hour||this.previousVoiceWidth!==this.width){
+   const voices=cues.map(cue=>{const at=actorPositions.get(cue.id)||cue.at,[x,y]=this.worldToScreen(at.x,at.y,66),a=smooth(cue.start,cue.start+.027,v)*(1-smooth(cue.end-.03,cue.end,v))*smooth(.65,1,this.intro);const visibility=smooth(-35,20,x)*(1-smooth(this.width-20,this.width+35,x));return{cue,x,y,alpha:a*visibility*(1-smooth(.925,.963,v))}})
+   this.paint({intro:this.intro,progress:v,hour:this.hour,final:smooth(.92,.995,v),voices})
+   this.previousVoiceProgress=v;this.previousVoiceIntro=this.intro;this.previousVoiceHour=this.hour;this.previousVoiceWidth=this.width
+  }
+
  }
- destroy(){this.destroyed=true;cancelAnimationFrame(this.raf);this.observer?.disconnect();this.canvas.remove()}
+ destroy(){this.destroyed=true;cancelAnimationFrame(this.raf);this.observer?.disconnect();this.buildingCache.clear();this.treeCache.clear();this.groundTile=undefined;this.canvas.remove()}
 }

@@ -28,3 +28,9 @@ The light is computed from local time. Reduced motion skips the ink sequence and
 The current renderer is an isometric 2.5D illustration, not a free-rotation 3D environment. The remaining art-direction refinements are bespoke architectural diversity and character acting.
 
 The existing private mock is separate; no deployment is configured. Before public deployment, confirm rights to the article wording and set the absolute production OGP URL.
+
+## Living city: third implementation
+
+Secondary inhabitants have asynchronous routes, pauses, café conversation gestures, roof walks and visual reactions. Scroll only directs the protagonist and the narrative camera. The story now briefly slows at the criticism and shifts from the first quiet greeting to a growing sequence of cheers; greeting bubbles track the moving residents.
+
+Performance: the static paving/canal/bridge is generated once at runtime and composited as a visible crop. Architectural caches include static rooftop and interior details; inhabitants remain independent. Small resident poses update at staggered cadences while their positions and the camera interpolate on each draw. The main raster surface has a fixed pixel budget and the dialogue layout is only updated when its geometry changes. Use `?hour=13&debug=1` to inspect the canvas dataset (render submission time, draw cadence, raster scale, tracked autonomous positions). These are rendering diagnostics, not a measurement of display refresh or real-world device FPS.

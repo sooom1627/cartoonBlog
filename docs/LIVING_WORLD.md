@@ -14,3 +14,10 @@ The protagonist changes gait and affect with scroll. Residents, window cutaways,
 
 ## Verification
 Run `pnpm build` and `pnpm exec playwright test`. The visual checkpoint artifact is captured on desktop and mobile. Test URLs can use `?hour=7`, `?hour=13`, `?hour=18` and `?hour=1`.
+
+## Revision 3 — life between scrolls
+
+- Ambient time is independent of scroll. Bystanders follow separate routes; café patrons gesture in turn, rooftop residents move around their terraces. The protagonist alone is tied to scroll travel.
+- Small pauses and changes in posture accompany the criticism. A single quiet `ファイト。` appears at the street's opening; a second greeting and the approaching crowd develop the response naturally before the final word.
+- Static ground and architectural details are rasterized from their vector definitions once, not repainted on every frame. Live residents use small vector-generated pose tiles rather than external artwork; world position, occlusion and camera remain continuously evaluated.
+- Automated checks verify independent ambient movement at fixed scroll progress, the quiet greeting and the final response, desktop/mobile, and reduced motion. Optional review captures remain separated from runtime checks.

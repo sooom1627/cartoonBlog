@@ -10,18 +10,22 @@ function App(){
  const voiceRefs=useRef(new Map<string,HTMLDivElement>()),engineRef=useRef<CityEngine|null>(null)
  const [failed,setFailed]=useState(false),[finished,setFinished]=useState(false)
  useEffect(()=>{
-  let disposed=false,animation=0,timeout:number|undefined,morph:InkMorph|undefined,done=false,lastMinute=-1,lastFinal=false
+  let disposed=false,animation=0,timeout:number|undefined,morph:InkMorph|undefined,done=false,lastMinute=-1,lastFinal=false,layoutW=0,layoutH=0
+  const voiceSizes=new Map<string,{w:number;h:number}>()
+  const finalLetters=Array.from(final.current?.querySelectorAll<HTMLElement>('.final-char')||[])
   const mount=performance.now(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   const measure=()=>{if(done)engineRef.current?.setProgress(clamp(window.scrollY/Math.max(1,document.documentElement.scrollHeight-window.innerHeight)))}
   function paint(f:Frame){
    if(disposed||!stage.current)return
    const p=f.progress,w=stage.current.clientWidth,h=stage.current.clientHeight
+   if(w!==layoutW||h!==layoutH){voiceSizes.clear();layoutW=w;layoutH=h}
    stage.current.dataset.progress=p.toFixed(3);stage.current.dataset.phase=p<.46?'alley':p<.605?'opening':p<.66?'plaza':p<.885?'cheer':'final'
    // Keep the dialogue attached to the residents, while gently separating overlapping callouts.
    const live:{el:HTMLDivElement;left:number;top:number;w:number;h:number;a:number;anchor:number}[]=[]
    for(const {cue,x,y,alpha} of f.voices){const el=voiceRefs.current.get(cue.id);if(!el)continue
     if(alpha<=.004){el.style.visibility='hidden';el.style.opacity='0';continue}
-    const ew=el.offsetWidth,eh=el.offsetHeight,left=clamp(x-ew*.48,10,Math.max(10,w-ew-10)),top=clamp(y-eh-16,18,Math.max(18,h-eh-85))
+    let sz=voiceSizes.get(cue.id);if(!sz){sz={w:el.offsetWidth,h:el.offsetHeight};voiceSizes.set(cue.id,sz)}
+    const ew=sz.w,eh=sz.h,left=clamp(x-ew*.48,10,Math.max(10,w-ew-10)),top=clamp(y-eh-16,18,Math.max(18,h-eh-85))
     live.push({el,left,top,w:ew,h:eh,a:alpha,anchor:x})
    }
    for(let pass=0;pass<3;pass++)for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
@@ -29,7 +33,7 @@ function App(){
     if(overlapX>0&&overlapY>0){const sign=a.top<=b.top?-1:1,mag=overlapY*.52*Math.min(a.a,b.a);a.top=clamp(a.top+sign*mag,14,Math.max(14,h-a.h-90));b.top=clamp(b.top-sign*mag,14,Math.max(14,h-b.h-90))}
    }
    for(const a of live){a.el.style.transform='translate3d('+a.left+'px,'+(a.top+(1-a.a)*10)+'px,0) scale('+(.93+.07*a.a)+')';a.el.style.setProperty('--tail',clamp(a.anchor-a.left,12,a.w-18)+'px');a.el.style.opacity=String(a.a);a.el.style.visibility='visible'}
-   if(final.current){final.current.style.opacity=String(f.final);final.current.setAttribute('aria-hidden',String(f.final<.8));final.current.querySelectorAll<HTMLElement>('.final-char').forEach((el,i)=>{const k=smooth(.905+i*.009,.974+i*.004,p);el.style.opacity=String(k);el.style.transform='translate3d('+((i-2)*14*(1-k))+'px,'+(30*(1-k))+'px,0) scale('+(.86+.14*k)+')'})}
+   if(final.current){final.current.style.opacity=String(f.final);final.current.setAttribute('aria-hidden',String(f.final<.8));finalLetters.forEach((el,i)=>{const k=smooth(.905+i*.009,.974+i*.004,p);el.style.opacity=String(k);el.style.transform='translate3d('+((i-2)*14*(1-k))+'px,'+(30*(1-k))+'px,0) scale('+(.86+.14*k)+')'})}
    const isFinal=f.final>.95;if(lastFinal!==isFinal){lastFinal=isFinal;setFinished(isFinal)}
    if(hint.current){const a=done?1-smooth(.006,.075,p):0;hint.current.style.opacity=String(a);hint.current.style.pointerEvents=a>.7?'auto':'none';hint.current.disabled=a<.7}
    if(bar.current)bar.current.style.transform='scaleX('+p+')'
@@ -41,6 +45,7 @@ function App(){
    // Give the ordinary article title its own beat. The city is already rendered underneath.
    await Promise.race([document.fonts.ready,new Promise<void>(resolve=>setTimeout(resolve,650))])
    if(disposed)return
+   voiceSizes.clear()
    const delay=Math.max(0,1180-(performance.now()-mount))
    if(reduced){timeout=window.setTimeout(complete,delay);return}
    morph=new InkMorph(ink.current,article.current,e.capture());morph.draw(0)
