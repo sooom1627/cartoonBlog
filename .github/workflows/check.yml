@@ -1,5 +1,13 @@
 name: Build and browser check
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      capture_review:
+        description: Capture full-size visual checkpoints
+        type: boolean
+        default: false
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -14,6 +22,8 @@ jobs:
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test
+        env:
+          CAPTURE_REVIEW: ${{ inputs.capture_review && '1' || '0' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

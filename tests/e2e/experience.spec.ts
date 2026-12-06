@@ -1,4 +1,7 @@
-import {test,expect} from '@playwright/test'
+import {test,expect,type Page,type TestInfo} from '@playwright/test'
+const capture=async(page:Page,info:TestInfo,name:string)=>{
+ if(process.env.CAPTURE_REVIEW==='1')await page.screenshot({path:info.outputPath(name)})
+}
 test('glyphs become a continuously drawn city, with the whole story and the ending',async({page},info)=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
  await page.goto('/?hour=13',{waitUntil:'domcontentloaded'})
@@ -7,7 +10,7 @@ test('glyphs become a continuously drawn city, with the whole story and the endi
  const grainCount=Number(await page.locator('.ink-morph').getAttribute('data-grains'))
  expect(grainCount).toBeGreaterThan(500)
  await expect.poll(async()=>Number(await page.locator('.stage').getAttribute('data-intro-progress')),{timeout:7000}).toBeGreaterThan(.36)
- await page.screenshot({path:info.outputPath('01-morph.png')})
+ await capture(page,info,'01-morph.png')
  await expect(page.locator('.stage')).toHaveAttribute('data-ready','true',{timeout:30000})
  const canvas=page.locator('.city-stage canvas')
  await expect(canvas).toHaveAttribute('data-renderer','live-vector')
@@ -16,19 +19,19 @@ test('glyphs become a continuously drawn city, with the whole story and the endi
  const handle=await canvas.elementHandle()
  const pixelSignature=()=>canvas.evaluate(el=>{const tmp=document.createElement('canvas');tmp.width=120;tmp.height=75;const ctx=tmp.getContext('2d')!;ctx.drawImage(el as HTMLCanvasElement,0,0,120,75);const d=ctx.getImageData(0,0,120,75).data;let h=0;for(let i=0;i<d.length;i++)h=(Math.imul(31,h)+d[i])|0;return h})
  const pixels=await pixelSignature();await expect.poll(pixelSignature,{timeout:8000}).not.toBe(pixels)
- await page.screenshot({path:info.outputPath('02-overview.png')})
+ await capture(page,info,'02-overview.png')
  const move=async(p:number)=>{await page.evaluate(v=>window.scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*v),p);await expect.poll(async()=>Math.abs(Number(await page.locator('.stage').getAttribute('data-progress'))-p),{timeout:15000}).toBeLessThan(.02)}
  await move(.22)
  await expect(page.locator('.stage')).toHaveAttribute('data-phase','alley')
- await page.screenshot({path:info.outputPath('03-alley.png')})
+ await capture(page,info,'03-alley.png')
  await move(.53);await expect(page.locator('.stage')).toHaveAttribute('data-phase','opening')
- await page.screenshot({path:info.outputPath('04-opening.png')})
+ await capture(page,info,'04-opening.png')
  await move(.80);await expect(page.locator('.stage')).toHaveAttribute('data-phase','cheer')
- await page.screenshot({path:info.outputPath('05-cheer.png')})
+ await capture(page,info,'05-cheer.png')
  await move(1)
  await expect(page.locator('.stage')).toHaveAttribute('data-phase','final')
  await expect(page.locator('.finale')).toHaveAttribute('aria-hidden','false',{timeout:15000})
- await page.screenshot({path:info.outputPath('06-finale.png')})
+ await capture(page,info,'06-finale.png')
  expect(await canvas.evaluate((el,first)=>el===first,handle)).toBe(true)
  await move(0);await expect(page.locator('.finale')).toHaveAttribute('aria-hidden','true')
  expect(errors).toEqual([])
@@ -40,7 +43,7 @@ test('night and reduced motion preserve the same city and story',async({page},in
  await expect(page.locator('.stage')).toHaveAttribute('data-ready','true',{timeout:15000})
  await expect(page.locator('.clock-stamp')).toHaveAttribute('data-phase','night')
  await expect(page.locator('.clock-stamp time')).toHaveText('01:00')
- await page.screenshot({path:info.outputPath('07-night.png')})
+ await capture(page,info,'07-night.png')
  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight))
  await expect(page.locator('.finale')).toHaveAttribute('aria-hidden','false',{timeout:15000})
 })

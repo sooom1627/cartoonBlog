@@ -23,7 +23,7 @@ The initial blog is still rendered in ordinary HTML. When real fonts and the cit
 
 The experience runs through one continuous projected world: winding walking route, a street, an open square, individually drawn architecture, shop interiors, gardens, moving residents, a cyclist, tram, café patrons, birds, water, and a cheering crowd. Scroll controls one interpolated camera rather than switching backgrounds. Canvas 2D draws the world; static architectural paths are cached per building at appropriate resolution, while environmental actors and details remain animated. React coordinates the editorial overlay. WebGL computes the ink grains in a vertex shader with a Canvas fallback; motion is measured against wall-clock time. The previous raster art remains reference/fallback only.
 
-The light is computed from local time. Reduced motion skips the ink sequence and preserves the scroll-controlled story. Automated Chromium tests cover desktop/mobile and capture visual checkpoints as the motion-review workflow artifact.
+The light is computed from local time. Reduced motion skips the ink sequence and preserves the scroll-controlled story. Automated Chromium tests cover desktop/mobile, live motion, the scroll narrative, reverse traversal, and reduced motion. Full-size visual checkpoints are opt-in: run `CAPTURE_REVIEW=1 pnpm exec playwright test` locally, or enable capture_review when manually running the Build and browser check workflow to download the motion-review artifact.
 
 The current renderer is an isometric 2.5D illustration, not a free-rotation 3D environment. The remaining art-direction refinements are bespoke architectural diversity and character acting.
 
