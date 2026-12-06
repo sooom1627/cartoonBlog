@@ -51,7 +51,6 @@ test('glyphs become a continuously drawn city, with the whole story and the endi
  await expect.poll(async()=>Number(await page.locator('.stage').getAttribute('data-progress')),{timeout:5000}).toBeCloseTo(.80,3)
  const plazaBefore=await canvas.getAttribute('data-ambient')
  await expect.poll(async()=>displacement(plazaBefore,await canvas.getAttribute('data-ambient')),{timeout:8000}).toBeGreaterThan(12)
- if(info.project.name==='desktop'&&process.env.CAPTURE_REVIEW!=='1')await page.screenshot({path:info.outputPath('r4-plaza.png'),scale:'css',timeout:15000})
  console.log('render diagnostics',info.project.name,{pixels:await canvas.evaluate(el=>({w:(el as HTMLCanvasElement).width,h:(el as HTMLCanvasElement).height})),renderMs:await canvas.getAttribute('data-render-ms'),drawHz:await canvas.getAttribute('data-draw-hz')})
  await move(1)
  await expect(page.locator('.stage')).toHaveAttribute('data-phase','final')
